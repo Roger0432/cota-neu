@@ -7,7 +7,7 @@ import {
     Download, ExternalLink, MapPin, MoreHorizontal, MountainSnow, Navigation, List, Map as MapIcon, ArrowUpDown, Share2, Snowflake, Sun, Thermometer, Wind,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { initialZone, selectZone, zones, type Zone } from './zones'
+import { groups, initialZone, selectZone, zones, type Zone } from './zones'
 import { estimatedDepth, fetchMapZone, fetchResorts, formatDay, formatTime, measure, ratio, snowDepth, trailMapUrl } from './resorts'
 import type { Resort, Station, Webcam } from './resorts'
 import './styles.css'
@@ -146,7 +146,7 @@ function Dashboard({ state, zone, onZone, onRetry }: {
     }
     return <section id="estacions" className="container stations" aria-labelledby="station-heading">
         <div className="section-heading">
-            <h1 id="station-heading">{zone.range} <span>· {zone.label}</span></h1>
+            <h1 id="station-heading">{groups.includes(zone) ? zone.label : <>{zone.range} <span>· {zone.label}</span></>}</h1>
             <p aria-live="polite">{loading ? resorts.length + ' de ' + total + ' carregades' : total > 0 && `${count} de ${total} ${total === 1 ? 'estació' : 'estacions'}`}</p>
         </div>
         <div className="controls" role="group" aria-label="Filtra i ordena les estacions">
@@ -399,7 +399,7 @@ export default function App() {
     const slug = /^\/estacions\/([a-z0-9-]+)\/?$/.exec(path)?.[1]
     const [state, setState] = useState<LoadState>({ status: 'loading' })
     const [zone, setZone] = useState(initialZone)
-    const activeZone = state.status === 'ready' ? state.resorts[0]?.zone ?? zone.id : zone.id
+    const activeZone = slug && state.status === 'ready' ? state.resorts[0]?.zone ?? zone.id : zone.id
     const [attempt, setAttempt] = useState(0)
 
     useEffect(() => {
@@ -463,7 +463,7 @@ export default function App() {
                         <button type="button" onClick={() => { setState({ status: 'loading' }); setAttempt(value => value + 1) }}>Torna-ho a provar</button>
                     </div>
                         : state.status === 'ready' ? <ResortDetail resort={state.resorts[0]} />
-                            : state.status === 'map' && (<Suspense fallback={<div className="container message" role="status">Carregant el mapa…</div>}><MapPage resorts={state.stations} /></Suspense>)}
+                            : state.status === 'map' && (<Suspense fallback={<div className="container message" role="status">Carregant el mapa…</div>}><MapPage zone={zone} resorts={state.stations} /></Suspense>)}
         </main>
         <footer className="site-footer"><div className="container footer-inner">
             <Brand />

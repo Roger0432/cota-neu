@@ -1,10 +1,10 @@
-import { zones } from './zones'
+import { groups, type Zone } from './zones'
 import { useEffect, useRef } from 'react'
 import { control, divIcon, map, marker, tileLayer } from 'leaflet'
 import type { Station } from './resorts'
 import 'leaflet/dist/leaflet.css'
 
-export default function MapPage({ resorts }: { resorts: Station[] }) {
+export default function MapPage({ resorts, zone }: { zone: Zone; resorts: Station[] }) {
   const mapElement = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -41,13 +41,12 @@ export default function MapPage({ resorts }: { resorts: Station[] }) {
     return () => { instance.remove() }
   }, [resorts])
 
-  const zone = zones.find(z => z.id === resorts[0]?.zone)
   const sorted = [...resorts].sort((a, b) => a.name.localeCompare(b.name, 'ca'))
 
   return <section className="container map-page" aria-labelledby="map-title">
     <div className="map-heading">
       <div>
-        <p id="map-title" className="map-eyebrow">{zone?.range} · {zone?.label}</p>
+        <p id="map-title" className="map-eyebrow">{groups.includes(zone) ? zone.label : zone.range + ' · ' + zone.label}</p>
         <p>Selecciona un marcador per consultar la fitxa de l’estació.</p>
       </div>
       <span className="map-count">{resorts.length} {resorts.length === 1 ? 'estació' : 'estacions'}</span>

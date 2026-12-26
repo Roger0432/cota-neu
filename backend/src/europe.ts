@@ -3,7 +3,7 @@ import { currentReport, type SkiReport } from './reports.js'
 import { SourceCache } from './snapshots.js'
 import { renderReport } from './scraper.js'
 import { parseBulletin, plainText } from './bulletins.js'
-import { esquiades, esquiadesUrl, nationalReports, renderedReport, skiResort } from './portals.js'
+import { esquiades, esquiadesUrl, tignesReport, tignesUrl, nationalReports, renderedReport, skiResort } from './portals.js'
 
 const countries: Record<string, string> = {
   catalunya: 'spain', arago: 'spain', andorra: 'andorra', 'pirineu-frances': 'france', 'alps-francesos': 'france',
@@ -94,6 +94,11 @@ export async function fetchEuropeanReport(r: Resort) {
   const id = r.snowId
   const national = async () => id ? (await reports.get(countries[r.zone])?.get())?.data.get(id) : undefined
   const daily = preferDayReport(r, Date.now())
+  const tignes = async () => {
+    const report = tignesReport(await page(tignesUrl))
+    if (localTime.format(Date.parse(report.asOf)).slice(0, 10) === localTime.format(Date.now()).slice(0, 10)) return report
+  }
+  if (daily && r.slug === 'tignes') sources.push(tignes)
   if (daily && id) sources.push(async () => {
     const report = await national()
     const today = localTime.format(Date.now()).slice(0, 10)
@@ -117,6 +122,7 @@ export async function fetchEuropeanReport(r: Resort) {
   if (['arago', 'pirineu-frances', 'catalunya'].includes(r.zone)) {
     sources.push(async () => esquiades((await pyrenees.get())?.data ?? '', r))
   }
+  if (!daily && r.slug === 'tignes') sources.push(tignes)
   if (id) sources.push(national)
   if (['bormio', 'krvavec', 'malbun', 'cerler', 'formigal', 'panticosa', 'candanchu'].includes(r.slug)) {
     sources.push(skiResortFallback)

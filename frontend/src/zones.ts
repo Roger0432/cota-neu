@@ -1,7 +1,7 @@
 export type RangeName = 'Pirineus' | 'Alps'
 export interface Zone {
   id: string
-  range: RangeName
+  range: RangeName | null
   label: string
 }
 
@@ -20,10 +20,21 @@ export const zones: Zone[] = [
   { id: 'liechtenstein', range: 'Alps', label: 'Liechtenstein' },
 ]
 
+export const groups: Zone[] = [
+  { id: 'totes', range: null, label: 'Totes les estacions' },
+  { id: 'pirineus', range: 'Pirineus', label: 'Tots els Pirineus' },
+  { id: 'alps', range: 'Alps', label: 'Tots els Alps' },
+]
+
+export function zoneIds(id: string) {
+  const group = groups.find(g => g.id === id)
+  return group ? zones.filter(z => !group.range || z.range === group.range).map(z => z.id) : [id]
+}
+
 export function initialZone(): Zone {
   let id = new URLSearchParams(location.search).get('zona')
   try { id ??= localStorage.getItem('cota-neu:zona') } catch { /* Optional preference */ }
-  return zones.find(zone => zone.id === id) ?? zones[0]
+  return [...groups, ...zones].find(zone => zone.id === id) ?? zones[0]
 }
 
 export function selectZone(zone: Zone) {

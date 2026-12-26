@@ -75,6 +75,12 @@ const links: Record<string, string> = {
 }
 
 export function resortCameras(slug: string, name: string) {
+  if (slug === 'baqueira-beret') return [
+    { name: 'Teso dera Mina · 360°', url: 'https://baqueira.roundshot.com/teso', previewUrl: null },
+    { name: 'Blanhiblar · 360°', url: 'https://baqueira.roundshot.com/blanhiblar', previewUrl: null },
+    { name: 'Bonaigua · 360°', url: 'https://baqueira.roundshot.com/bonaigua', previewUrl: null },
+    { name: 'Totes les webcams de Baqueira Beret', url: 'https://www.baqueira.es/es/webcams', previewUrl: null },
+  ]
   const url = links[slug]
   if (!url) return []
   const label = slug === 'abodi' ? 'Càmeres properes al port de Larrau' : 'Webcams de ' + name

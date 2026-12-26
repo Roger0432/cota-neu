@@ -23,6 +23,22 @@ export function esquiades(t: string, r: Resort) {
   })
 }
 
+export const tignesUrl = 'https://www.esquiades.com/pistas/tignes/estado-pistas/'
+
+export function tignesReport(html: string) {
+  const text = plainText(html)
+  const date = text.match(/Última actualización del (\d+ de \w+ de \d{4} a las \d+:\d+)/)
+  const runs = text.match(/Pistas abiertas (\d+\s*\/\s*\d+)/)
+  if (!date || !runs) throw new Error('Incomplete Tignes report')
+  const snow = text.match(/Espesores (\d+)\s*-\s*(\d+) cm/)
+  return summary(namedDate(date[1]), tignesUrl, {
+    sourceName: 'Esquiades',
+    ...counts(runs[1], text.match(/Remontes (\d+\s*\/\s*\d+)/)?.[1],
+      text.match(/Kms esquiables ([\d.,]+\s*\/\s*[\d.,]+)/)?.[1]),
+    ...depths(amount(snow?.[1]), amount(snow?.[2])),
+  })
+}
+
 export function skiResort(html: string, url: string) {
   const t = plainText(html)
   const date = namedDate(t.match(/Updated on: (\d+ \w+ \d{4})/)?.[1])

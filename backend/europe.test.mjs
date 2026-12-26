@@ -2,12 +2,12 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { resorts } from './src/catalog.ts'
 import { parseBulletin } from './src/bulletins.ts'
-import { esquiades, nationalReports, renderedReport, skiResort } from './src/portals.ts'
+import { tignesReport, esquiades, nationalReports, renderedReport, skiResort } from './src/portals.ts'
 import { currentReport } from './src/reports.ts'
 import { getTrailMap, mapSectors } from './src/trail-maps.ts'
 import { resortCameras } from './src/cameras.ts'
 import { preferDayReport, parseCircuits } from './src/europe.ts'
-import { zones } from '../frontend/src/zones.ts'
+import { zones, zoneIds } from '../frontend/src/zones.ts'
 
 const station = slug => resorts.find(r => r.slug === slug)
 const read = (slug, text) => parseBulletin(station(slug), station(slug).website, text)
@@ -111,4 +111,27 @@ test('Courchevel switches from live counters to a daily bulletin outside skiing 
 test('Astún uses its own sector when the daytime bulletin adds weather before depths', () => {
   const r = read('astun','Astún-Candanchú miércoles, 23 diciembre 10:09 ASTÚN Abierta CANDANCHÚ Abierta ASTÚN Temperatura -3,0ºC Espesor min/max (en cm) 60 / 110 Km. esquiables 20 CANDANCHÚ Temperatura -2ºC Espesor min/max (en cm) 50 / 140 Km. esquiables 23,5 Instalaciones y más Astún Pistas 25 Ver más información Remontes 6')
   assert.deepEqual([r.trailsOpen,r.skiableKmOpen,r.snowMax],[25,20,110])
+})
+
+test('Range filters partition the full catalogue', () => {
+  const members = id => resorts.filter(r => zoneIds(id).includes(r.zone))
+  assert.equal(members('pirineus').length, 35)
+  assert.equal(members('alps').length, 47)
+  assert.deepEqual(new Set([...members('pirineus'), ...members('alps')]), new Set(members('totes')))
+  assert.equal(members('totes').length, resorts.length)
+})
+
+test('Baqueira has three panoramic cameras and the official gallery', () => {
+  assert.equal(new Set(resortCameras('baqueira-beret', 'Baqueira').map(c => c.url)).size, 4)
+})
+
+test('Tignes uses the dated Esquiades daily totals outside lift hours', () => {
+  const report = tignesReport('Pistas abiertas 77 / 81 (95%) Kms esquiables 78 / 81 (96%) Remontes 36 /46 (78%) Espesores 60-190 cm Última actualización del 26 de Diciembre de 2026 a las 00:00')
+  const night = Date.parse('2026-12-26T21:37Z')
+  assert.ok(preferDayReport(station('tignes'), night))
+  assert.ok(!preferDayReport(station('tignes'), Date.parse('2026-12-26T11:00Z')))
+  assert.equal(currentReport(report, night)?.trailsOpen, 77)
+  assert.equal(report.trailsTotal, 81)
+  assert.equal(report.liftsOpen, 36)
+  assert.throws(() => tignesReport('Pistas abiertas 77 / 81'))
 })

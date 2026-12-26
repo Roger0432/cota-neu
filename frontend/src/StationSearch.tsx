@@ -33,7 +33,7 @@ export default function StationSearch({ onPick, exclude = [] }: {
         const zone = zones.find(z => z.id === entry.zone)!
         const name = normalize(entry.name)
         const rank = name.startsWith(needle) ? 0 : name.includes(needle) || normalize(entry.slug).includes(needle) ? 1 : 2
-        if (rank === 2 && ![entry.region, zone.label, zone.range].some(s => normalize(s).includes(needle))) return []
+        if (rank === 2 && ![entry.region, zone.label, zone.range ?? ''].some(s => normalize(s).includes(needle))) return []
         return [{ ...entry, rank, label: zone.label }]
     }).sort((a,b) => a.rank - b.rank || a.name.localeCompare(b.name, 'ca'))
     const open = focused && (!!needle || !!onPick)

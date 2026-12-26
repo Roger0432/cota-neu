@@ -1,3 +1,4 @@
+import { zoneIds } from './zones'
 export interface WeatherDay {
   date: string
   minTemperature: number | null
@@ -68,7 +69,8 @@ export async function fetchMapZone(zone: string, signal: AbortSignal): Promise<S
   const response = await fetch(origin + '/api/stations', { signal })
   if (!response.ok) throw new Error('Station catalogue unavailable')
   const { stations }: { stations: Station[] } = await response.json()
-  const group = stations.filter(item => item.zone === zone)
+  const ids = zoneIds(zone)
+  const group = stations.filter(item => ids.includes(item.zone))
   if (!group.length || group.some(item => !Number.isFinite(item.latitude) || !Number.isFinite(item.longitude))) {
     throw new Error('Invalid map coordinates')
   }
@@ -114,6 +116,34 @@ export function trailMapUrl(slug: string) {
 }
 
 export async function fetchResorts(slug: string | undefined, zone: string, signal: AbortSignal, progress?: Progress): Promise<Resort[] | null> {
+  const ids = zoneIds(zone)
+  if (!slug && ids.length > 1) {
+    const stations = await fetchMapZone(zone, signal)
+    const loaded = new Map<string, Resort>()
+    const publish = (items: Resort[]) => {
+      for (const item of items) loaded.set(item.slug, item)
+      progress?.(stations, [...loaded.values()], false)
+    }
+    publish([])
+    // Limit concurrent streams and reuse each region's session cache.
+    async function worker() {
+      while (ids.length && !signal.aborted) {
+        const id = ids.shift()!
+        try {
+          const items = await fetchResorts(undefined, id, signal, (_, partial) => publish(partial))
+          if (items) publish(items)
+        } catch (error) {
+          if (signal.aborted) throw error
+        }
+      }
+    }
+    await Promise.all([worker(), worker(), worker()])
+    if (stations.some(s => !loaded.has(s.slug))) {
+      progress?.(stations, [...loaded.values()], true)
+      return null
+    }
+    return stations.map(s => loaded.get(s.slug)!)
+  }
   // Reuse a recently loaded list when opening a station or returning to the map.
   const key = 'cota-neu:v4:' + zone + ':' + origin
   try {
