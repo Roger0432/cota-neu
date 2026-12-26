@@ -5,6 +5,11 @@ on:
     - cron: '0 7-18 * * *'
       timezone: Europe/Madrid
   workflow_dispatch:
+    inputs:
+      cameras_only:
+        description: Refresh only the webcam galleries
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -34,4 +39,5 @@ jobs:
       - run: npm run build
       - run: node scripts/refresh.mjs
         env:
+          CAMERAS_ONLY: ${{ inputs.cameras_only }}
           CHROME_PATH: /usr/bin/google-chrome

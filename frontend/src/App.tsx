@@ -174,16 +174,45 @@ function Dashboard({ state, zone, onZone, onRetry }: {
 function WebcamCard({ camera }: { camera: Webcam }) {
     const [imageFailed, setImageFailed] = useState(false)
 
+    const archived = camera.capturedAt && Date.now() - Date.parse(camera.capturedAt) > 36 * 3600000
     return <li>
         <a className="camera-card" href={camera.url} target="_blank" rel="noopener noreferrer">
-            {camera.previewUrl && <div className="camera-preview">
+            <div className="camera-preview">
                 {camera.previewUrl && !imageFailed
-                    ? <img src={camera.previewUrl} alt={camera.name} referrerPolicy="no-referrer" loading="lazy" decoding="async" onError={() => setImageFailed(true)} />
-                    : <span className="camera-placeholder"><Camera size={24} aria-hidden="true" />Previsualització no disponible</span>}
-            </div>}
-            <span className="camera-name"><Camera size={18}/>{camera.name}{camera.capturedAt && " · " + formatTime(camera.capturedAt)}<ExternalLink size={15} aria-hidden="true" /></span>
+                    ? <img src={camera.previewUrl} alt={camera.name} referrerPolicy="no-referrer" loading="lazy"
+                        decoding="async" onError={() => setImageFailed(true)} />
+                    : <span className="camera-placeholder"><Camera size={24} />Obre la càmera a la font</span>}
+            </div>
+            <span className="camera-name">{camera.name}<ExternalLink size={15} aria-hidden="true" /></span>
+            <span className="camera-meta">
+                {camera.provider}
+                {camera.savedAt ? <time dateTime={camera.savedAt}>Desada a l’arxiu · {formatTime(camera.savedAt)}</time> : camera.capturedAt && <time dateTime={camera.capturedAt}>
+                    {archived && 'Arxiu · '}{formatTime(camera.capturedAt)}
+                </time>}
+            </span>
         </a>
     </li>
+}
+
+function CameraGallery({ resort }: { resort: Resort }) {
+    const cameras = resort.webcams.filter(c => c.previewUrl)
+    const links = [...(resort.cameraLinks ?? []), ...resort.webcams.filter(c => !c.previewUrl)]
+    if (!cameras.length && !links.length) return null
+    return <section className="panel" aria-labelledby="camera-title">
+        <h2 id="camera-title">Webcams · {cameras.length}</h2>
+        <ul className="cameras">{cameras.map(camera => (
+            <WebcamCard key={camera.previewUrl} camera={camera} />
+        ))}</ul>
+        {links.length > 0 && <div className="camera-links">
+            <strong>Galeries i enllaços</strong>
+            {links.map(link => <a key={link.url} href={link.url} target="_blank" rel="noopener noreferrer">
+                {link.name} <ExternalLink size={13} aria-hidden="true" />
+            </a>)}
+        </div>}
+        {cameras.some(c => c.provider === 'FGC') && <p className="source camera-source">
+            Imatges de <a href="https://dadesobertes.fgc.cat/explore/assets/webcams-actives-tim/">FGC Dades Obertes</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>
+        </p>}
+    </section>
 }
 
 function Opening({ icon: Icon, label, open, total, percent, unit = '' }: {
@@ -366,15 +395,7 @@ function ResortDetail({ resort }: { resort: Resort }) {
             <SkiPanel resort={resort} />
             <WeatherPanel resort={resort} />
         </div>
-        {resort.webcams.length > 0 && <section className="panel" aria-labelledby="camera-title">
-            <h2 id="camera-title">Webcams</h2>
-            <ul className="cameras">{resort.webcams.map(camera => (
-                <WebcamCard key={`${camera.url}|${camera.name}|${camera.previewUrl ?? ''}`} camera={camera} />
-            ))}</ul>
-            {resort.webcams.some(camera => camera.previewUrl) && <p className="source camera-source">
-                Imatges de <a href="https://dadesobertes.fgc.cat/explore/assets/webcams-actives-tim/">FGC Dades Obertes</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>
-            </p>}
-        </section>}
+        <CameraGallery resort={resort} />
     </div>
 }
 

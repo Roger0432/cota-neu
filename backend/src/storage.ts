@@ -4,7 +4,7 @@ import { resorts } from './catalog.js'
 import { freshness, currentReport } from './reports.js'
 import type { listResorts } from './resorts.js'
 
-export type Snapshot = Awaited<ReturnType<typeof listResorts>>[number] & { checkedAt?: string }
+export type Snapshot = Awaited<ReturnType<typeof listResorts>>[number] & { checkedAt?: string; cameraLinks?: { name: string; url: string }[] }
 
 function db() {
   const url = process.env.DATABASE_URL ?? process.env.POSTGRES_URL
@@ -25,8 +25,8 @@ export function mergeSnapshot(item: Snapshot, previous: Snapshot | undefined, no
     checkedAt: updated ? new Date(now).toISOString() : previous?.checkedAt,
     liveCounter: updated ? item.liveCounter : previous?.liveCounter ?? false,
     weather: item.weather ?? previous?.weather ?? null,
-    webcams: !item.webcams.length ? previous?.webcams ?? [] : item.webcams.some(c => c.previewUrl) ? item.webcams :
-      [...(previous?.webcams.filter(c => c.previewUrl) ?? []), ...item.webcams],
+    webcams: item.webcams.length ? item.webcams : previous?.webcams ?? [],
+    cameraLinks: item.cameraLinks?.length ? item.cameraLinks : previous?.cameraLinks,
     circuits: item.circuits ?? previous?.circuits,
   }
 }
@@ -84,4 +84,17 @@ export async function publish(items: Snapshot[]) {
 export function completeBatch(items: Snapshot[]) {
   return Array.isArray(items) && items.length === resorts.length &&
     resorts.every(r => items.some(i => i?.slug === r.slug && i.zone === r.zone && Array.isArray(i.webcams)))
+}
+
+export async function publishCameras(items: Pick<Snapshot, 'slug' | 'webcams' | 'cameraLinks'>[]) {
+  // A manual webcam refresh must never advance the timestamp of a snow report.
+  if (items.some(r => !r.webcams.length || r.webcams.some(c => !c.previewUrl?.startsWith('https://')))) {
+    throw new Error('Incomplete gallery')
+  }
+  const input = items.map(({ slug, webcams, cameraLinks }) => ({ slug, webcams, cameraLinks: cameraLinks ?? [] }))
+  const result = await db().execute(sql`UPDATE resort_snapshots AS s
+    SET data = s.data || jsonb_build_object('webcams', entry->'webcams', 'cameraLinks', entry->'cameraLinks')
+    FROM jsonb_array_elements(${JSON.stringify(input)}::jsonb) entry
+    WHERE s.slug = entry->>'slug' RETURNING s.slug`)
+  return { galleries: result.rows.length }
 }

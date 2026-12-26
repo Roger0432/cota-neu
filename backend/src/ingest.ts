@@ -1,6 +1,6 @@
 import express from 'express'
 import { createRemoteJWKSet, jwtVerify } from 'jose'
-import { completeBatch, publish } from './storage.js'
+import { completeBatch, publish, publishCameras } from './storage.js'
 
 const issuer = 'https://token.actions.githubusercontent.com'
 const keys = createRemoteJWKSet(new URL(issuer + '/.well-known/jwks'))
@@ -26,7 +26,7 @@ ingest.post('/api/refresh', async (req, res, next) => {
     return
   }
   try {
-    res.json(await publish(req.body))
+    res.json(req.query.cameras === '1' ? await publishCameras(req.body) : await publish(req.body))
   } catch (error) {
     console.error('Snapshot write failed', error instanceof Error ? error.name : 'unknown')
     res.sendStatus(503)

@@ -78,7 +78,12 @@ app.get(['/api/resorts', '/api/resorts/:slug'], async (request, response) => {
     else response.json({ resort })
     return
   }
-  response.json({ resorts: zone === 'totes' ? data : data.filter(item => item.zone === zone) })
+  const group = zone === 'totes' ? data : data.filter(item => item.zone === zone)
+  // The list and comparison don't need hundreds of camera URLs.
+  response.json({ resorts: request.query.view === 'list'
+    ? group.map(item => ({ ...item, webcams: [], cameraLinks: undefined }))
+    : group })
+
 })
 
 app.get('/api/resorts/:slug/trail-map', downloadTrailMap)

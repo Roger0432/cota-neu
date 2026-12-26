@@ -72,3 +72,9 @@ El runner compila el backend i recull dades de tres zones alhora. Envia el lot c
 Connecta Neon Free al projecte de producció de l’API amb DATABASE_URL. La primera publicació inicialitza les taules. En local i a les previsualitzacions sense credencials es consulta l’API pública. Les fitxes, la meteorologia i les webcams es desen juntes a resort_snapshots. Els camps que falten conserven la darrera lectura. Es desa un part diari per estació durant dos anys a snow_history i el resultat de cada sincronització durant 90 dies a sync_logs. La CDN pot reutilitzar les dades durant cinc minuts. Les consultes dels visitants no inicien cap extracció.
 
 [Express a Vercel](https://vercel.com/docs/frameworks/backend/express)
+
+### Webcams
+
+Cada sincronització comprova les imatges de les galeries de cada estació. La tasca descodifica les captures, descarta els duplicats exactes dins de l’estació i separa les galeries dels enllaços a càmeres individuals. Les panoràmiques de Roundshot fan servir la miniatura del visor. Si una càmera d’Infonieve està fora de servei es busca la captura desada de la mateixa càmera i se n’indica la data de desament. Les captures amb més de 36 hores s’identifiquen com a arxiu. Les imatges continuen allotjades a les fonts originals.
+
+Per renovar només les càmeres, selecciona **Actions → Refresh station data → Run workflow → Refresh only the webcam galleries**. Aquesta opció conserva les dades i dates dels parts i les previsions. El registre mostra els recomptes i les incidències per estació. La llista resumida usa `GET /api/resorts?zone=totes&view=list` i les fitxes carreguen les càmeres amb `GET /api/resorts/:slug`.

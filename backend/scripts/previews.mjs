@@ -1,83 +1,122 @@
-import { load } from 'cheerio'
-import paths from './camera-paths.json' with { type: 'json' }
-import { infoBase, skiIds } from '../dist/alternatives.js'
+import sharp from 'sharp'
+import { createHash } from 'node:crypto'
 import { resorts } from '../dist/catalog.js'
+import { archiveImage, discover } from './camera-sources.mjs'
 
-async function request(url) {
-  const r = await fetch(url, { signal: AbortSignal.timeout(7000) })
-  if (!r.ok) throw new Error('HTTP ' + r.status)
-  return r
-}
-
-async function candidates(r) {
-  const slug = r.slug
-  if (slug === 'tavascan') return [{
-    name: 'Tavascan · Projecte 4 Estacions', url: 'https://app.projecte4estacions.com/cam/tavascan',
-    previewUrl: 'https://app.projecte4estacions.com/snapshots/tavascan.jpg',
-  }]
-  if (slug === 'abodi') return [{
-    name: 'Càmera propera · El Ferial, Larra-Belagua (fora d’Abodi)',
-    url: 'https://www.infonieve.es/espacio-nordico/larra-belagua/webcams/',
-    previewUrl: 'https://www.esquilarrabelagua.com/_webcam/Image.jpg',
-  }]
-  if (paths[slug]) {
-    const url = 'https://www.onthesnow.co.uk/' + paths[slug] + '/webcams'
-    const html = await (await request(url)).text()
-    const chunks = [...html.matchAll(/<script[^>]*>self\.__next_f\.push\((\[1,".*?"\])\)<\/script>/gs)]
-      .map(m => JSON.parse(m[1])[1]).join('')
-    const seen = new Set()
-    const result = []
-    for (const match of chunks.matchAll(/"title":"([^"]+)","date":"([^"]+)","image":"https:\/\/ots-webcams[^"]+","thumbnail":"(https:\/\/ots-webcams.s3.amazonaws.com\/(\d+)\/[^"]+)"/g)) {
-      const [, title, date, previewUrl, id] = match
-      if (+id !== r.snowId || seen.has(previewUrl) || !(Math.abs(Date.now() - Date.parse(date)) < 36 * 3600000)) continue
-      seen.add(previewUrl)
-      result.push({ name: title + ' · OnTheSnow', url, previewUrl, capturedAt: date })
-    }
-    return result
-  }
-  const base = infoBase(r)
-  const url = base ? base + 'webcams/' : 'https://www.skiresort.com/en/ski-resort/' + skiIds[slug] + '/webcams/'
-  const $ = load(await (await request(url)).text())
-  return $(base ? 'img.webcam' : 'img[data-src*="webcam_"]').toArray().flatMap(e => {
-    const previewUrl = $(e).attr(base ? 'src' : 'data-src')
-    const title = $(e).attr('alt') || r.name
-    if (!previewUrl?.startsWith('https://') || (slug === 'zermatt' && !/zermatt/i.test(title))) return []
-    return [{ name: title + (base ? ' · Infonieve' : ' · Skiresort'), url, previewUrl }]
-  })
-}
-
-async function valid(url) {
+// Bound concurrency per host, including when several stations share a supplier.
+const hosts = new Map()
+async function download(url, maxBytes) {
   try {
-    const bytes = new Uint8Array(await (await request(url)).arrayBuffer())
-    return bytes.length > 1500 && ((bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255) ||
-      bytes[0] === 137 && bytes[1] === 80 || String.fromCharCode(...bytes.slice(8,12)) === 'WEBP')
-  } catch { return false }
+    return await transfer(url, maxBytes)
+  } catch (error) {
+    if (/HTTP 4|Size limit/.test(error.message)) throw error
+    return transfer(url, maxBytes)
+  }
+}
+
+async function transfer(url, maxBytes) {
+  const host = new URL(url).hostname
+  const queue = hosts.get(host) ?? { active: 0, waiting: [] }
+  hosts.set(host, queue)
+  if (queue.active >= 4) await new Promise(resolve => queue.waiting.push(resolve))
+  queue.active++
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(9000) })
+    if (!response.ok || +response.headers.get('content-length') > maxBytes) {
+      await response.body?.cancel()
+      throw new Error(response.ok ? 'Oversized image' : 'HTTP ' + response.status)
+    }
+    const chunks = []
+    let size = 0
+    for await (const chunk of response.body) {
+      size += chunk.length
+      if (size > maxBytes) throw new Error('Size limit exceeded')
+      chunks.push(chunk)
+    }
+    return Buffer.concat(chunks)
+  } finally {
+    queue.active--
+    queue.waiting.shift()?.()
+  }
+}
+
+async function page(url) {
+  return (await download(url, 3000000)).toString()
+}
+
+export async function inspectImage(url) {
+  const bytes = await download(url, 12000000)
+  const image = sharp(bytes, { limitInputPixels: 32000000, failOn: 'error' })
+  const { width, height, format } = await image.metadata()
+  if (!['jpeg','webp','png','gif','avif','heif'].includes(format) || width < 100 || height < 40) {
+    throw new Error('Invalid image dimensions or format')
+  }
+  // Force a decode so truncated images with a valid header are not published.
+  await image.raw().toBuffer()
+  return { hash: createHash('sha256').update(bytes).digest('hex'), width, height, size: bytes.length }
+}
+
+export async function checkedCameras(candidates, inspect = inspectImage) {
+  const verified = []
+  const audit = []
+  const hashes = new Set()
+  const urls = new Set()
+  for (const { alternative, archiveId, ...cam } of candidates) {
+    const row = { name: cam.name, provider: cam.provider, status: 'failed' }
+    audit.push(row)
+    const urlsToCheck = [...new Set([cam.previewUrl, alternative].filter(Boolean))]
+    if (archiveId) urlsToCheck.push(null)
+    for (let url of urlsToCheck) {
+      if (!url) {
+        const archive = await archiveImage({ ...cam, archiveId }, page).catch(() => undefined)
+        if (!archive) continue
+        Object.assign(cam, archive)
+        url = archive.previewUrl
+      }
+      if (!url.startsWith('https://')) continue
+      if (urls.has(url)) { row.status = 'duplicate'; break }
+      try {
+        const { hash, width, height, size } = await inspect(url)
+        urls.add(url)
+        if (hashes.has(hash)) { row.status = 'duplicate'; break }
+        hashes.add(hash)
+        delete row.error
+        Object.assign(row, { status: 'ok', width, height, size })
+        verified.push({ ...cam, url: cam.url === cam.previewUrl ? url : cam.url, previewUrl: url })
+        break
+      } catch (error) { row.error = error.message }
+    }
+  }
+  return { verified, audit }
 }
 
 export async function previews(items) {
   const queue = [...items]
+  const log = {}
   async function worker() {
     while (queue.length) {
       const item = queue.shift()
       const r = resorts.find(x => x.slug === item.slug)
-      const list = item.webcams
-      const checked = []
-      for (const cam of list) {
-        if (cam.previewUrl && await valid(cam.previewUrl)) checked.push(cam)
-      }
-      if (!checked.length) {
-        const options = await candidates(r).catch(() => [])
-        for (const cam of options.slice(0, 4)) {
-          if (await valid(cam.previewUrl)) {
-            checked.push(cam)
-            break
-          }
+      const warnings = []
+      const { cameras, links } = await discover(r, item.webcams, page, (label, error) => warnings.push(label + ': ' + error))
+      const { verified, audit } = await checkedCameras(cameras)
+      // Keep the full set of views. Order dated, older captures last.
+      const old = c => c.savedAt || (c.capturedAt && Date.now() - Date.parse(c.capturedAt) > 36 * 3600000)
+      item.webcams = verified.sort((a,b) => Number(!!old(a)) - Number(!!old(b)))
+      item.cameraLinks = links
+      for (const cam of verified) {
+        if (cam.source && !links.some(l => l.url === cam.source)) {
+          links.push({ name: cam.provider, url: cam.source })
         }
+        delete cam.source
       }
-      item.webcams = [...checked, ...list.filter(c => !checked.includes(c) && !checked.some(x => x.url === c.url))
-        .map(c => ({ ...c, previewUrl: null }))]
-      console.log('Camera', item.slug, checked.length ? checked[0].name : 'MISSING')
+      const failed = audit.filter(c => c.status === 'failed')
+      const duplicates = audit.length - failed.length - verified.length
+      log[r.slug] = { audit, warnings }
+      console.log('Camera', r.slug, verified.length, '/', audit.length, 'duplicates', duplicates,
+        'failed', failed.length, ...warnings, ...failed.map(c => c.name + ': ' + c.error))
     }
   }
-  await Promise.all(Array.from({ length: 5 }, worker))
+  await Promise.all(Array.from({ length: 10 }, worker))
+  return log
 }

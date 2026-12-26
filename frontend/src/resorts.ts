@@ -13,6 +13,8 @@ export interface Webcam {
   url: string
   previewUrl: string | null
   capturedAt?: string
+  savedAt?: string
+  provider?: string
 }
 
 export interface Resort {
@@ -62,6 +64,7 @@ export interface Resort {
     liftPercent: number | null
   } | null
   oldReportDate: string | null
+  cameraLinks?: { name: string; url: string }[]
   webcams: Webcam[]
 }
 
@@ -85,14 +88,20 @@ export function trailMapUrl(slug: string) {
 }
 
 export async function fetchResorts(slug: string | undefined, zone: string, signal: AbortSignal): Promise<Resort[] | null> {
-  const key = 'cota-neu:v5:' + origin
+  if (slug && zone !== 'comparador') {
+    const response = await fetch(origin + '/api/resorts/' + encodeURIComponent(slug), { signal })
+    if (response.status === 404) return null
+    if (!response.ok) throw new Error('Station data unavailable')
+    return [(await response.json()).resort]
+  }
+  const key = 'cota-neu:v6:' + origin
   let all: Resort[] | undefined
   try {
     const cached = JSON.parse(sessionStorage.getItem(key) ?? 'null')
     if (cached?.expires > Date.now()) all = cached.resorts
   } catch { /* Optional cache */ }
   if (!all) {
-    const response = await fetch(origin + '/api/resorts?zone=totes', { signal })
+    const response = await fetch(origin + '/api/resorts?zone=totes&view=list', { signal })
     if (!response.ok) throw new Error('Station data unavailable')
     const body: { resorts: Resort[] } = await response.json()
     all = body.resorts

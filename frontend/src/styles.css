@@ -351,3 +351,9 @@ button { cursor: pointer; }
   .site-nav .search svg { display: none; }
   .compare-title button { font-size: .78rem; }
 }
+
+.camera-preview { overflow: hidden; min-width: 0; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.camera-meta, .camera-links { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1rem; }
+.camera-meta { justify-content: space-between; margin-top: auto; padding: 0 .8rem .7rem; font-size: .78rem; color: var(--muted); }
+.camera-links { margin-top: 1rem; font-size: .875rem; }
+.camera-links a { display: inline-flex; gap: .3rem; align-items: center; }

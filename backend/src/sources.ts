@@ -24,6 +24,9 @@ export interface Webcam {
   name: string
   url: string
   previewUrl: string | null
+  provider?: string
+  capturedAt?: string
+  savedAt?: string
 }
 
 type Row = Record<string, unknown>
