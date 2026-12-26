@@ -24,11 +24,11 @@ npm run dev
 
 Obre [Cota Neu en local](http://localhost:5173/). Vite redirigeix les crides a `/api` al port 3000. Pots comprovar l’API a [localhost:3000/api/health](http://localhost:3000/api/health).
 
-Per a l'ús habitual en local no cal crear cap fitxer `.env`. Si necessites configurar variables com `PORT`, `FRONTEND_ORIGIN` o `CRON_SECRET`, les pots afegir a un fitxer `.env` a l'arrel del repositori.
+Per a l'ús habitual en local no cal crear cap fitxer `.env`. Si necessites configurar variables com `PORT`, `FRONTEND_ORIGIN` o `DATABASE_URL`, les pots afegir a un fitxer `.env` a l'arrel del repositori.
 
 ## Fonts i actualització
 
-- **Part d’esquí.** El backend prioritza els parts oficials disponibles amb una memòria cau independent de 25 minuts. Playwright llegeix el contingut que genera JavaScript a Pirineu365 i Baqueira. Cheerio processa l’HTML de Port del Comte, Tavascan i la portada de Masella, que conserva el resum d’avui quan l’Infoneu ja anuncia demà. La fitxa enllaça la pàgina d’on s’ha extret el part.
+- **Part d’esquí.** GitHub Actions prioritza els parts oficials disponibles. El backend llegeix la darrera còpia desada a Neon. Playwright llegeix el contingut que genera JavaScript a Pirineu365 i Baqueira. Cheerio processa l’HTML de Port del Comte, Tavascan i la portada de Masella, que conserva el resum d’avui quan l’Infoneu ja anuncia demà. La fitxa enllaça la pàgina d’on s’ha extret el part.
 - **Vigència.** Els parts amb hora caduquen al cap de 36 hores. Els que només tenen data es mostren durant aquell dia a Catalunya. Si falla una font es conserva l’última lectura vàlida de la instància fins que caduqui. Un web inaccessible o un canvi de format pot deixar una estació sense part. Quan el web de Baqueira o Port del Comte falla o caduca, es comprova el part alpí de [Neu de Lleida](https://esqui.aralleida.cat/). Les sis estacions de Pirineu365 tenen com a segona opció el part d’hivern d’FGC Dades Obertes. A Tavascan els avisos explícits de tancament alpí de tota la temporada es conserven fins al 30 de juny, sense arrossegar les lectures diàries ni els recomptes nòrdics.
 - **Temps.** Es prioritzen les observacions de la cota més baixa disponible al part. Open-Meteo proporciona l’estimació quan falta una observació i la previsió de cinc dies a la cota del model. Si falta el gruix del part, la fitxa identifica el gruix estimat sobre el terreny a la cota del model. Els valors de la taula de previsió corresponen a la nevada diària.
 - **Altres fonts.** FGC Dades Obertes proporciona les webcams. Sis coordenades provenen de l’inventari d’FGC. El mapa utilitza OpenStreetMap.
@@ -41,7 +41,7 @@ El catàleg és a `backend/src/catalog.ts` i el selector a `frontend/src/zones.t
 - Quan manca un part oficial compatible i vigent, es consulten Esquiades, OnTheSnow o Skiresort segons l’estació. El servidor comparteix els butlletins de país entre estacions i identifica cadascuna pel seu codi. Els recomptes conjunts d’Astún i Candanchú s’etiqueten com a dades del domini.
 - La vall de Salazar proporciona els circuits d’Abodi i les distàncies. Sense part diari verificable es mostra el gruix estimat del model i es deixa l’obertura sense confirmar. Les coordenades de les noves estacions són punts aproximats per al mapa i la previsió.
 
-La consulta d’una fitxa només llegeix el part de l’estació seleccionada. El navegador reutilitza el llistat durant tres minuts en la mateixa pestanya. Per provar els lectors sense connexió, executa `npm test` dins de `backend`.
+La web demana totes les fitxes en una sola consulta a `/api/resorts?zone=totes` i les filtra localment. El navegador reutilitza el llistat durant tres minuts en la mateixa pestanya. Per provar els lectors sense connexió, executa `npm test` dins de `backend`.
 
 [Investigació inicial de fonts i condicions](docs/data-sources.md)
 
@@ -63,6 +63,12 @@ Crea dos projectes de Vercel des del mateix repositori.
 2. **Web** amb directori arrel `frontend`. El fitxer `frontend/vercel.json` envia les peticions a `/api/` al domini públic de l’API, `cota-neu-kww8.vercel.app`. Si canvies el domini de l’API, actualitza la destinació d’aquesta regla.
 3. Deixa `VITE_API_ORIGIN` sense configurar per fer servir la regla de Vercel. Si vols cridar l’API directament des d’un altre domini, defineix `VITE_API_ORIGIN` al frontend i `FRONTEND_ORIGIN` al backend amb els orígens corresponents, sense cap ruta.
 
-Pots activar l’actualització periòdica configurant la variable de repositori de GitHub `COTA_NEU_SYNC_URL` amb l’URL completa de `/api/refresh` i el secret `CRON_SECRET` amb el mateix valor que a Vercel. El workflow queda programat dos cops per hora i també admet execució manual. GitHub pot endarrerir les execucions programades.
+### Actualització de dades
+
+El workflow [.github/workflows/refresh.yml](.github/workflows/refresh.yml) s’executa de 07.00 a 18.00 cada hora (Europe/Madrid). GitHub pot endarrerir les execucions. També es pot iniciar manualment a Actions → Refresh station data → Run workflow sobre main. El workflow només funciona al repositori públic original i usa un runner estàndard de Linux, sense artefactes ni memòria cau d’Actions.
+
+El runner compila el backend i recull dades de tres zones alhora. Envia el lot complet a POST /api/refresh amb una identitat temporal OIDC. L’API valida la signatura, el destinatari, el repositori, el workflow, la branca i el tipus d’esdeveniment. Si canvien el nom del repositori o el domini de l’API, revisa també backend/src/ingest.ts i backend/scripts/refresh.mjs.
+
+Connecta Neon Free al projecte de producció de l’API amb DATABASE_URL. La primera publicació inicialitza les taules. En local i a les previsualitzacions sense credencials es consulta l’API pública. Les fitxes, la meteorologia i les webcams es desen juntes a resort_snapshots. Els camps que falten conserven la darrera lectura. Es desa un part diari per estació durant dos anys a snow_history i el resultat de cada sincronització durant 90 dies a sync_logs. La CDN pot reutilitzar les dades durant cinc minuts. Les consultes dels visitants no inicien cap extracció.
 
 [Express a Vercel](https://vercel.com/docs/frameworks/backend/express)

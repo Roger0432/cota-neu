@@ -18,7 +18,6 @@ type SortOrder = 'name' | 'snow' | 'trails' | 'temperature'
 type Filter = 'all' | 'skiing' | 'closed'
 
 type LoadState =
-    | { status: 'partial'; stations: Station[]; resorts: Resort[]; interrupted: boolean }
     | { status: 'map'; stations: Station[] }
     | { status: 'loading' | 'error' | 'not-found' } | { status: 'ready'; resorts: Resort[] }
 
@@ -100,6 +99,7 @@ function ResortCard({ resort }: { resort: Resort }) {
             <Metric icon={Thermometer} label="Temperatura" value={measure(resort.report?.observation?.temperature ?? resort.weather?.temperature, '°C')} />
         </dl>
         {resort.report?.closedSeason && <p className="card-note">Esquí alpí tancat · Temporada {resort.report.closedSeason}</p>}
+        {resort.reportStale && resort.checkedAt && <p className="card-note">Última consulta del part · {formatTime(resort.checkedAt)}</p>}
         {resort.weatherStale && <p className="card-note">Previsió antiga</p>}
     </article>
 }
@@ -122,7 +122,7 @@ function Dashboard({ state, zone, onZone, onRetry }: {
 }) {
     const [order, setOrder] = useState<SortOrder>('name')
     const [filter, setFilter] = useState<Filter>('all')
-    const resorts = state.status === 'ready' || state.status === 'partial' ? state.resorts : []
+    const resorts = state.status === 'ready' ? state.resorts : []
     const visible = resorts.filter(resort => {
         if (filter === 'closed') return resort.report?.status === 'closed' || (!resort.report?.status && (resort.report?.trailsOpen === 0 || resort.report?.skiableKmOpen === 0))
         if (filter === 'skiing') return resort.report?.status === 'open' || resort.report?.status === 'partial'
@@ -136,18 +136,11 @@ function Dashboard({ state, zone, onZone, onRetry }: {
         return a.name.localeCompare(b.name, 'ca')
     })
     const count = visible.length
-    const total = state.status === 'partial' ? state.stations.length : resorts.length
-    const loading = state.status === 'partial' && !state.interrupted
-    const cards: (Station | Resort)[] = visible
-    if (state.status === 'partial' && filter === 'all') {
-        const loaded = new Set(resorts.map(r => r.slug))
-        cards.push(...state.stations.filter(s => !loaded.has(s.slug)))
-        if (order === 'name') cards.sort((a,b) => a.name.localeCompare(b.name, 'ca'))
-    }
+    const total = resorts.length
     return <section id="estacions" className="container stations" aria-labelledby="station-heading">
         <div className="section-heading">
             <h1 id="station-heading">{groups.includes(zone) ? zone.label : <>{zone.range} <span>· {zone.label}</span></>}</h1>
-            <p aria-live="polite">{loading ? resorts.length + ' de ' + total + ' carregades' : total > 0 && `${count} de ${total} ${total === 1 ? 'estació' : 'estacions'}`}</p>
+            <p aria-live="polite">{total > 0 && `${count} de ${total} ${total === 1 ? 'estació' : 'estacions'}`}</p>
         </div>
         <div className="controls" role="group" aria-label="Filtra i ordena les estacions">
             <ZonePicker zone={zone} onZone={onZone} />
@@ -164,22 +157,14 @@ function Dashboard({ state, zone, onZone, onRetry }: {
                 </select>
             </label>
         </div>
-        {state.status === 'partial' && state.interrupted && <p className="notice" role="alert">Falten dades d’algunes estacions. <button onClick={onRetry}>Torna-ho a provar</button></p>}
         {state.status === 'ready' && resorts.length > 0 && resorts.every(resort => !resort.weather) && <p className="notice">La previsió meteorològica no està disponible en aquest moment.</p>}
         {state.status === 'loading' ? <div className="message" role="status">Carregant les estacions…</div>
             : state.status === 'error' ? <div className="message" role="alert">
                 <h2>No s’han pogut carregar les dades</h2><button type="button" onClick={onRetry}>Torna-ho a provar</button>
             </div>
-            : cards.length > 0 ? <div className="resort-grid">
-                {cards.map(resort => 'report' in resort ? <ResortCard resort={resort} key={resort.slug} />
-                    : <article className="resort-card pending-card" key={resort.slug}>
-                        <div className="card-heading"><div>
-                            <h3><a href={'/estacions/' + resort.slug}>{resort.name}</a></h3>
-                            <p><MapPin size={14} aria-hidden="true"/>{resort.region}</p>
-                        </div></div>
-                        <p className="card-note">{loading ? 'Carregant dades…' : 'Dades no disponibles'}</p>
-                    </article>)}
-            </div> : loading ? <p role="status">Carregant les estacions…</p> : <div className="message">
+            : visible.length > 0 ? <div className="resort-grid">
+                {visible.map(resort => <ResortCard resort={resort} key={resort.slug} />)}
+            </div> : <div className="message">
                 <h3>No s’ha trobat cap estació</h3>
                 <button type="button" onClick={() => { setFilter('all') }}>Mostra totes les estacions</button>
             </div>}
@@ -220,6 +205,7 @@ function SkiPanel({ resort }: { resort: Resort }) {
             <h2 id="report-title">Part d’esquí</h2>
             {report && !resort.liveCounter && <Status report={report} />}
         </div>
+        {resort.reportStale && resort.checkedAt && <p className="notice">Part pendent d’actualització · Última consulta {formatTime(resort.checkedAt)}</p>}
         {resort.liveCounter && <p className="season-note">Recompte en directe fora de l’horari habitual. Les xifres poden diferir de les de la jornada.</p>}
         {report?.scope && <p className="report-scope">{report.scope}</p>}
         {report?.closedSeason && <p className="season-note">Esquí alpí tancat tota la temporada {report.closedSeason}.</p>}
@@ -413,8 +399,7 @@ export default function App() {
                 update({ status: 'map', stations: await fetchMapZone(zone.id, controller.signal) })
                 return
             }
-            const resorts = await fetchResorts(slug, zone.id, controller.signal, (stations, items, interrupted) =>
-                update({ status: 'partial', stations, resorts: items, interrupted }))
+            const resorts = await fetchResorts(slug, zone.id, controller.signal)
             if (resorts) update({ status: 'ready', resorts })
             else if (slug) update({ status: 'not-found' })
         }

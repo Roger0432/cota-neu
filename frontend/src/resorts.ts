@@ -35,6 +35,8 @@ export interface Resort {
     code: number | null
     days: WeatherDay[]
   } | null
+  reportStale?: boolean
+  checkedAt?: string
   liveCounter?: boolean
   weatherStale: boolean
   report: {
@@ -77,96 +79,32 @@ export async function fetchMapZone(zone: string, signal: AbortSignal): Promise<S
   return group
 }
 
-type Progress = (stations: Station[], resorts: Resort[], interrupted: boolean) => void
-
-async function readZone(response: Response, progress: Progress) {
-  if (!response.body) throw new Error('Empty zone stream')
-  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
-  let stations: Station[] = []
-  const loaded = new Map<string, Resort>()
-  let buffer = ''
-  try {
-    while (true) {
-      const { done, value } = await reader.read()
-      if (done) break
-      buffer += value
-      const lines = buffer.split('\n')
-      buffer = lines.pop()!
-      if (!lines.length) continue
-      for (const line of lines) {
-        const event = JSON.parse(line)
-        if (event.stations) stations = event.stations
-        if (event.resort) loaded.set(event.resort.slug, event.resort)
-      }
-      progress(stations, [...loaded.values()], false)
-    }
-    if (!stations.length || loaded.size !== stations.length) throw new Error('Incomplete zone')
-    return stations.map(s => loaded.get(s.slug)!)
-  } catch (error) {
-    if (!loaded.size) throw error
-    progress(stations, [...loaded.values()], true)
-    return null
-  } finally {
-    reader.releaseLock()
-  }
-}
-
 export function trailMapUrl(slug: string) {
   return `${origin}/api/resorts/${encodeURIComponent(slug)}/trail-map`
 }
 
-export async function fetchResorts(slug: string | undefined, zone: string, signal: AbortSignal, progress?: Progress): Promise<Resort[] | null> {
-  const ids = zoneIds(zone)
-  if (!slug && ids.length > 1) {
-    const stations = await fetchMapZone(zone, signal)
-    const loaded = new Map<string, Resort>()
-    const publish = (items: Resort[]) => {
-      for (const item of items) loaded.set(item.slug, item)
-      progress?.(stations, [...loaded.values()], false)
-    }
-    publish([])
-    // Limit concurrent streams and reuse each region's session cache.
-    async function worker() {
-      while (ids.length && !signal.aborted) {
-        const id = ids.shift()!
-        try {
-          const items = await fetchResorts(undefined, id, signal, (_, partial) => publish(partial))
-          if (items) publish(items)
-        } catch (error) {
-          if (signal.aborted) throw error
-        }
-      }
-    }
-    await Promise.all([worker(), worker(), worker()])
-    if (stations.some(s => !loaded.has(s.slug))) {
-      progress?.(stations, [...loaded.values()], true)
-      return null
-    }
-    return stations.map(s => loaded.get(s.slug)!)
-  }
-  // Reuse a recently loaded list when opening a station or returning to the map.
-  const key = 'cota-neu:v4:' + zone + ':' + origin
+export async function fetchResorts(slug: string | undefined, zone: string, signal: AbortSignal): Promise<Resort[] | null> {
+  const key = 'cota-neu:v5:' + origin
+  let all: Resort[] | undefined
   try {
     const cached = JSON.parse(sessionStorage.getItem(key) ?? 'null')
-    if (cached?.expires > Date.now()) {
-      if (!slug) return cached.resorts
-      const resort = cached.resorts.find((item: Resort) => item.slug === slug)
-      if (resort) return [resort]
-    }
-  } catch { /* Storage can be disabled. */ }
-  const path = slug ? `/api/resorts/${encodeURIComponent(slug)}` : '/api/resorts?zone=' + encodeURIComponent(zone)
-  const response = await fetch(origin + path + (!slug && progress ? '&stream=1' : ''), { signal })
-  if (slug && response.status === 404) return null
-  if (!response.ok) throw new Error(`HTTP ${response.status}`)
-  if (slug) return [(await response.json()).resort]
-  const resorts: Resort[] | null = progress && response.headers.get('content-type')?.includes('application/x-ndjson')
-    ? await readZone(response, progress) : (await response.json()).resorts
-  if (resorts?.some(item => item.report)) {
+    if (cached?.expires > Date.now()) all = cached.resorts
+  } catch { /* Optional cache */ }
+  if (!all) {
+    const response = await fetch(origin + '/api/resorts?zone=totes', { signal })
+    if (!response.ok) throw new Error('Station data unavailable')
+    const body: { resorts: Resort[] } = await response.json()
+    all = body.resorts
     try {
-      sessionStorage.setItem(key, JSON.stringify({ expires: Date.now() + 180_000, resorts }))
-    } catch { /* Storage can be disabled. */ }
+      sessionStorage.setItem(key, JSON.stringify({ expires: Date.now() + 180000, resorts: all }))
+    } catch { /* Optional cache */ }
   }
-  return resorts
+  if (slug) {
+    const resort = all.find(item => item.slug === slug)
+    return resort ? [resort] : null
+  }
+  const ids = zoneIds(zone)
+  return all.filter(item => ids.includes(item.zone))
 }
 
 const numberFormat = new Intl.NumberFormat('ca-ES', { maximumFractionDigits: 1 })
