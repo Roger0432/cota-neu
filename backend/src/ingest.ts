@@ -5,7 +5,7 @@ import { completeBatch, publish } from './storage.js'
 const issuer = 'https://token.actions.githubusercontent.com'
 const keys = createRemoteJWKSet(new URL(issuer + '/.well-known/jwks'))
 const ref = 'refs/heads/main'
-const workflow = 'Roger0432/Cota-Neu/.github/workflows/refresh.yml@' + ref
+const workflow = 'Roger0432/cota-neu/.github/workflows/refresh.yml@' + ref
 
 export const ingest = express.Router()
 ingest.post('/api/refresh', async (req, res, next) => {

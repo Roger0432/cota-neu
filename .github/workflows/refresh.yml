@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   refresh:
-    if: github.repository == 'Roger0432/Cota-Neu' && github.ref == 'refs/heads/main' && github.event.repository.private == false
+    if: github.repository == 'Roger0432/cota-neu' && github.ref == 'refs/heads/main' && github.event.repository.private == false
     runs-on: ubuntu-latest
     timeout-minutes: 5
     defaults:
