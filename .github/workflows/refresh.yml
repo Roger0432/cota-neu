@@ -2,10 +2,13 @@ name: Refresh station data
 
 on:
   schedule:
-    - cron: '7,37 * * * *'
+    - cron: '0 7-18 * * *'
+      timezone: Europe/Madrid
   workflow_dispatch:
 
-permissions: {}
+permissions:
+  contents: read
+  id-token: write
 
 concurrency:
   group: refresh-station-data
@@ -13,16 +16,22 @@ concurrency:
 
 jobs:
   refresh:
-    if: vars.COTA_NEU_SYNC_URL != ''
+    if: github.repository == 'Roger0432/Cota-Neu' && github.ref == 'refs/heads/main' && github.event.repository.private == false
     runs-on: ubuntu-latest
-    timeout-minutes: 2
-    env:
-      COTA_NEU_SYNC_URL: ${{ vars.COTA_NEU_SYNC_URL }}
-      CRON_SECRET: ${{ secrets.CRON_SECRET }}
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: backend
     steps:
-      - name: Request refresh
-        run: |
-          test -n "$CRON_SECRET"
-          curl --silent --show-error --fail --max-time 50 \
-            --request POST --header "Authorization: Bearer $CRON_SECRET" \
-            "$COTA_NEU_SYNC_URL"
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: node scripts/refresh.mjs
+        env:
+          CHROME_PATH: /usr/bin/google-chrome

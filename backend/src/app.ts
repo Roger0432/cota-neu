@@ -1,4 +1,4 @@
-import { timingSafeEqual } from 'node:crypto'
+import { ingest } from './ingest.js'
 import express from 'express'
 import { resorts } from './catalog.js'
 import { listResorts, zones } from './resorts.js'
@@ -68,23 +68,7 @@ app.get('/api/resorts/:slug', async (request, response) => {
 
 app.get('/api/resorts/:slug/trail-map', downloadTrailMap)
 
-app.post('/api/refresh', async (request, response) => {
-  const secret = process.env.CRON_SECRET
-  const actual = Buffer.from(request.get('authorization') ?? '')
-  const expected = Buffer.from(`Bearer ${secret ?? ''}`)
-  if (!secret || actual.length !== expected.length || !timingSafeEqual(actual, expected)) {
-    response.status(401).json({ error: 'No autoritzat' })
-    return
-  }
-  const queue = [...zones]
-  const snapshots: Awaited<ReturnType<typeof listResorts>> = []
-  await Promise.all(Array.from({ length: 3 }, async () => {
-    while (queue.length) snapshots.push(...await listResorts(undefined, queue.shift()))
-  }))
-  const forecasts = snapshots.filter(resort => resort.weather && !resort.weatherStale).length
-  const reports = snapshots.filter(resort => resort.report).length
-  response.status(forecasts || reports ? 200 : 503).json({ activeForecasts: forecasts, activeReports: reports })
-})
+app.use(ingest)
 
 app.use((_request, response) => {
   response.status(404).json({ error: 'Ruta no trobada' })
