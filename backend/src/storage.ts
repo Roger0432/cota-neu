@@ -1,7 +1,7 @@
 import { drizzle } from 'drizzle-orm/neon-http'
 import { sql } from 'drizzle-orm'
 import { resorts } from './catalog.js'
-import { freshness } from './reports.js'
+import { freshness, currentReport } from './reports.js'
 import type { listResorts } from './resorts.js'
 
 export type Snapshot = Awaited<ReturnType<typeof listResorts>>[number] & { checkedAt?: string }
@@ -33,7 +33,7 @@ export function mergeSnapshot(item: Snapshot, previous: Snapshot | undefined, no
 export function present(item: Snapshot, now: number) {
   const report = item.report
   const age = now - Date.parse(item.checkedAt ?? '')
-  const expired = report && !report.closedSeason && freshness(report.asOf, now) !== 'current'
+  const expired = report && (report.closedSeason ? !currentReport(report, now) : freshness(report.asOf, now) !== 'current')
   return {
     ...item,
     report: expired ? null : report,

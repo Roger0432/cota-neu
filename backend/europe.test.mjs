@@ -1,3 +1,4 @@
+import { mergeSnapshot, present, completeBatch } from './src/storage.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { resorts } from './src/catalog.ts'
@@ -134,4 +135,29 @@ test('Tignes uses the dated Esquiades daily totals outside lift hours', () => {
   assert.equal(report.trailsTotal, 81)
   assert.equal(report.liftsOpen, 36)
   assert.throws(() => tignesReport('Pistas abiertas 77 / 81'))
+})
+
+test('Snapshots retain successful fields and age independently of later outages', () => {
+  const now = Date.parse('2026-12-26T11:00Z')
+  const item = { ...station('tignes'), webcams: [{ name: 'cam' }], weather: { asOf: new Date(now).toISOString() },
+    report: { trailsOpen: 77, asOf: new Date(now).toISOString() } }
+  const first = mergeSnapshot(item, undefined, now)
+  const later = now + 3 * 3600000
+  const kept = mergeSnapshot({ ...item, weather: null, webcams: [], report: null }, first, later)
+  assert.equal(kept.checkedAt, first.checkedAt)
+  assert.deepEqual(kept.webcams, first.webcams)
+  assert.equal(present(kept, later).reportStale, true)
+  assert.equal(present(kept, later).weatherStale, true)
+  assert.equal(present(kept, later).report.trailsOpen, 77)
+  assert.equal(present(kept, now + 37 * 3600000).report, null)
+  const zero = { ...item, report: { ...item.report, trailsOpen: 0 } }
+  assert.equal(mergeSnapshot({ ...zero, liveCounter: true }, first, later).report.trailsOpen, 77)
+  assert.equal(mergeSnapshot(zero, first, later).report.trailsOpen, 0)
+})
+
+test('A publication must cover the whole catalogue exactly once', () => {
+  const batch = resorts.map(r => ({ ...r, webcams: [] }))
+  assert.ok(completeBatch(batch))
+  assert.ok(!completeBatch(batch.slice(1)))
+  assert.ok(!completeBatch([batch[1], ...batch.slice(1)]))
 })

@@ -1,7 +1,7 @@
 import { ingest } from './ingest.js'
 import express from 'express'
 import { resorts } from './catalog.js'
-import { listResorts, zones } from './resorts.js'
+import { savedResorts, present, type Snapshot } from './storage.js'
 import { downloadTrailMap } from './trail-maps.js'
 
 const app = express()
@@ -28,42 +28,57 @@ app.get('/api/stations', (_request, response) => {
   response.json({ stations })
 })
 
-app.get('/api/resorts', async (request, response) => {
-  const zone = request.query.zone ?? 'catalunya'
-  if (typeof zone !== 'string' || !zones.includes(zone)) {
-    response.status(404).json({ error: 'Zona no trobada' })
-    return
+let cached: Snapshot[] = []
+let cachedAt = 0
+let pending: Promise<Snapshot[]> | undefined
+async function loadSnapshot(): Promise<Snapshot[]> {
+  if (process.env.VERCEL_ENV === 'production' || process.env.DATABASE_URL || process.env.POSTGRES_URL) {
+    return savedResorts()
   }
-  if (request.query.stream === '1') {
-    const group = stations.filter(item => item.zone === zone)
-    response.set('Content-Type', 'application/x-ndjson; charset=utf-8')
-    response.set('Cache-Control', 'no-store')
-    response.set('X-Accel-Buffering', 'no')
-    response.write(JSON.stringify({ stations: group }) + '\n')
-    await Promise.all(group.map(async station => {
-      try {
-        const [resort] = await listResorts(station.slug)
-        if (!response.destroyed) response.write(JSON.stringify({ resort }) + '\n')
-      } catch {
-        if (!response.destroyed) response.write(JSON.stringify({ failed: station.slug }) + '\n')
-      }
-    }))
-    response.end()
-    return
-  }
-  const data = await listResorts(undefined, zone)
-  if (data.some(item => item.report)) response.set('Vercel-CDN-Cache-Control', 's-maxage=300, stale-while-revalidate=300')
-  response.json({ resorts: data })
-})
+  // Development and previews can read published data without production credentials.
+  const response = await fetch('https://cota-neu-kww8.vercel.app/api/resorts?zone=totes', {
+    signal: AbortSignal.timeout(10000),
+  })
+  if (!response.ok) throw new Error('Public snapshot unavailable')
+  return (await response.json()).resorts
+}
 
-app.get('/api/resorts/:slug', async (request, response) => {
-  if (!resorts.some(resort => resort.slug === request.params.slug)) {
-    response.status(404).json({ error: 'Estació no trobada' })
+async function readAll() {
+  const now = Date.now()
+  if (now - cachedAt > 60000) {
+    pending ??= loadSnapshot().finally(() => { pending = undefined })
+    try {
+      const rows = await pending
+      if (!rows.length) throw new Error('Empty snapshot')
+      cached = rows
+      cachedAt = now
+    } catch {
+      if (!cached.length) return null
+    }
+  }
+  return cached.map(item => present(item, now))
+}
+
+app.get(['/api/resorts', '/api/resorts/:slug'], async (request, response) => {
+  const slug = request.params.slug
+  const zone = request.query.zone ?? 'catalunya'
+  if (slug ? !resorts.some(r => r.slug === slug) : zone !== 'totes' && !resorts.some(r => r.zone === zone)) {
+    response.sendStatus(404)
     return
   }
-  const [resort] = await listResorts(request.params.slug)
-  if (resort.report) response.set('Vercel-CDN-Cache-Control', 's-maxage=300, stale-while-revalidate=300')
-  response.json({ resort })
+  const data = await readAll()
+  if (!data) {
+    response.status(503).json({ error: 'Dades temporalment no disponibles' })
+    return
+  }
+  response.set('Vercel-CDN-Cache-Control', 's-maxage=300, stale-while-revalidate=60')
+  if (slug) {
+    const resort = data.find(item => item.slug === slug)
+    if (!resort) response.sendStatus(404)
+    else response.json({ resort })
+    return
+  }
+  response.json({ resorts: zone === 'totes' ? data : data.filter(item => item.zone === zone) })
 })
 
 app.get('/api/resorts/:slug/trail-map', downloadTrailMap)
