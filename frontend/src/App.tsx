@@ -178,10 +178,10 @@ function WebcamCard({ camera }: { camera: Webcam }) {
         <a className="camera-card" href={camera.url} target="_blank" rel="noopener noreferrer">
             {camera.previewUrl && <div className="camera-preview">
                 {camera.previewUrl && !imageFailed
-                    ? <img src={camera.previewUrl} alt="" loading="lazy" decoding="async" onError={() => setImageFailed(true)} />
+                    ? <img src={camera.previewUrl} alt={camera.name} referrerPolicy="no-referrer" loading="lazy" decoding="async" onError={() => setImageFailed(true)} />
                     : <span className="camera-placeholder"><Camera size={24} aria-hidden="true" />Previsualització no disponible</span>}
             </div>}
-            <span className="camera-name"><Camera size={18}/>{camera.name}<ExternalLink size={15} aria-hidden="true" /></span>
+            <span className="camera-name"><Camera size={18}/>{camera.name}{camera.capturedAt && " · " + formatTime(camera.capturedAt)}<ExternalLink size={15} aria-hidden="true" /></span>
         </a>
     </li>
 }

@@ -1,3 +1,4 @@
+import { infoBase, infoReport, meteored, scopes, skiIds } from './alternatives.js'
 import type { Resort } from './catalog.js'
 import { currentReport, type SkiReport } from './reports.js'
 import { SourceCache } from './snapshots.js'
@@ -89,7 +90,11 @@ export function preferDayReport(r: Resort, now: number) {
     (hour < '09:00' || hour >= '16:30')
 }
 
-export async function fetchEuropeanReport(r: Resort) {
+export function needsCheck(report: SkiReport) {
+  return !report.closedSeason && (report.trailsOpen === 0 || !report.trailsOpen && !report.skiableKmOpen)
+}
+
+export async function fetchEuropeanReport(r: Resort, first: SkiReport[] = []) {
   const sources: (() => Promise<SkiReport | undefined>)[] = []
   const id = r.snowId
   const national = async () => id ? (await reports.get(countries[r.zone])?.get())?.data.get(id) : undefined
@@ -113,28 +118,54 @@ export async function fetchEuropeanReport(r: Resort) {
     return parseBulletin(r, url, html, snow)
   })
   if (['ax-3-domaines', 'guzet', 'krvavec'].includes(r.slug)) sources.push(() => liveWidget(r))
+  if (['avoriaz', 'morzine'].includes(r.slug)) sources.push(async () => {
+    const url = 'https://www.tameteo.com/' + r.slug + '/ski'
+    return meteored(await page(url), url)
+  })
+  const info = infoBase(r)
+  if (info) sources.push(async () => {
+    const url = info + 'parte-de-nieve/'
+    return infoReport(await page(url), url)
+  })
   const skiResortFallback = async () => {
-    const skiId = r.slug === 'bormio' ? 'bormio-cima-bianca' : r.slug
+    const skiId = skiIds[r.slug] ?? r.slug
     const url = 'https://www.skiresort.com/en/ski-resort/' + skiId + '/snow-report/'
-    return skiResort(await page(url), url)
+    const report = skiResort(await page(url), url)
+    return { ...report, scope: scopes[r.slug] ?? null }
   }
   if (r.slug === 'luchon-superbagneres') sources.push(skiResortFallback)
   if (['arago', 'pirineu-frances', 'catalunya'].includes(r.zone)) {
     sources.push(async () => esquiades((await pyrenees.get())?.data ?? '', r))
   }
   if (!daily && r.slug === 'tignes') sources.push(tignes)
+  const preferSki = ['cortina-ampezzo', 'zell-am-see'].includes(r.slug)
+  if (preferSki) sources.push(skiResortFallback)
   if (id) sources.push(national)
-  if (['bormio', 'krvavec', 'malbun', 'cerler', 'formigal', 'panticosa', 'candanchu'].includes(r.slug)) {
+  if ((!preferSki && skiIds[r.slug]) || ['cerler', 'formigal', 'panticosa', 'candanchu'].includes(r.slug)) {
     sources.push(skiResortFallback)
   }
+  return selectReport(r.slug, [...first.map(item => async () => item), ...sources])
+}
+
+export async function selectReport(slug: string, sources: (() => Promise<SkiReport | undefined>)[]) {
+  let fallback: SkiReport | undefined
   for (const source of sources) {
     try {
       const report = currentReport(await source(), Date.now())
-      if (report) return report
+      if (!report) continue
+      // Check other sources on zero. A wider domain or yesterday's report
+      // cannot establish that this station has reopened.
+      if (fallback && (report.scope || localTime.format(Date.parse(report.asOf)).slice(0, 10) <
+          localTime.format(Date.parse(fallback.asOf)).slice(0, 10))) continue
+      if (!needsCheck(report)) {
+        if (fallback?.status === 'closed' && (fallback.sourceName === 'Part oficial' ||
+            Date.parse(fallback.asOf) >= Date.parse(report.asOf))) return fallback
+        return report
+      }
+      fallback ??= report
     } catch (error) {
-      if (process.env.DEBUG_REPORTS) console.warn(r.slug, String(error).slice(0, 100))
+      if (process.env.DEBUG_REPORTS) console.warn(slug, String(error).slice(0, 100))
     }
   }
-  if (!sources.length) return undefined // Abodi publishes routes, without a daily opening bulletin.
-  throw new Error('No current snow report')
+  return fallback
 }

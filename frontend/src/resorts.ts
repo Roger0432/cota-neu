@@ -12,6 +12,7 @@ export interface Webcam {
   name: string
   url: string
   previewUrl: string | null
+  capturedAt?: string
 }
 
 export interface Resort {

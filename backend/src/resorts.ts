@@ -1,5 +1,5 @@
 import { resortCameras } from './cameras.js'
-import { fetchCircuits, fetchEuropeanReport, preferDayReport } from './europe.js'
+import { fetchCircuits, fetchEuropeanReport, needsCheck, preferDayReport } from './europe.js'
 import { resorts } from './catalog.js'
 import { SourceCache } from './snapshots.js'
 import { getTrailMap, mapSectors } from './trail-maps.js'
@@ -26,12 +26,12 @@ const stations = resorts.map(resort => ({
 
 async function stationReport({ resort, report, lleida }: typeof stations[number]) {
   const primary = (await report.get())?.data
-  if (currentReport(primary, Date.now())) return primary
+  if (resort.zone !== 'catalunya') return primary
+  const valid = currentReport(primary, Date.now())
+  if (valid && !needsCheck(valid)) return valid
   const backup = resort.fgcId ? (await fgc.get())?.data[resort.slug] : (await lleida?.get())?.data
-  if (resort.zone === 'catalunya' && resort.snowId && !currentReport(backup, Date.now())) {
-    return await fetchEuropeanReport(resort).catch(() => primary ?? backup)
-  }
-  return currentReport(backup, Date.now()) ? backup : primary ?? backup
+  const candidates = [valid, backup].filter(item => item != null)
+  return await fetchEuropeanReport(resort, candidates) ?? primary ?? backup
 }
 
 export async function listResorts(slug?: string, zone = 'catalunya') {

@@ -1,3 +1,4 @@
+import { previews } from './previews.mjs'
 import { listResorts, zones } from '../dist/resorts.js'
 
 const queue = [...zones]
@@ -11,6 +12,7 @@ async function collect() {
   }
 }
 await Promise.all([collect(), collect(), collect()])
+await previews(items)
 const url = new URL(process.env.ACTIONS_ID_TOKEN_REQUEST_URL)
 url.searchParams.set('audience', 'cota-neu-sync')
 const auth = await fetch(url, { headers: { authorization: 'Bearer ' + process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN } })
