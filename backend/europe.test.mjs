@@ -1,3 +1,5 @@
+import { infoReport, meteored } from './src/alternatives.ts'
+import { selectReport } from './src/europe.ts'
 import { mergeSnapshot, present, completeBatch } from './src/storage.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
@@ -160,4 +162,33 @@ test('A publication must cover the whole catalogue exactly once', () => {
   assert.ok(completeBatch(batch))
   assert.ok(!completeBatch(batch.slice(1)))
   assert.ok(!completeBatch([batch[1], ...batch.slice(1)]))
+})
+
+test('Zero triggers verification without replacing a confirmed closure or taking wider counts', async () => {
+  const zero = { asOf: new Date().toISOString(), trailsOpen: 0, sourceName: 'Part oficial' }
+  const open = { ...zero, trailsOpen: 10 }
+  let checks = 0
+  const verify = async () => { checks++; return open }
+  const choose = (...sources) => selectReport('test', sources)
+  assert.equal(await choose(async () => zero, verify), open)
+  assert.equal(await choose(async () => zero, async () => ({ ...open, scope: 'Whole domain' })), zero)
+  const closed = { ...zero, status: 'closed' }
+  assert.equal(await choose(async () => closed, verify), closed)
+  assert.equal(checks, 2)
+  assert.equal(await choose(async () => zero, async () => { throw Error() }), zero)
+})
+
+test('Infonieve keeps Nordic circuits separate from distances and lifts', () => {
+  const report = infoReport('Parte de Nieve FAV ABIERTA Actualizado el 26/12/26 09:36 PISTAS Circuitos 4 /5 Kilómetros 24 /40,4 ACTIVIDADES', 'test')
+  assert.equal(report.trailsOpen, 4)
+  assert.equal(report.skiableKmTotal, 40.4)
+  assert.equal(report.liftsOpen, null)
+})
+
+test('Meteored checks the local day of the bulletin and ignores other numbers', () => {
+  const html = "Aujourd´hui 26 Déc Bulletin enneigement pour aujourd'hui Kilomètres skiables - / 132 Pistes ouvertes 49 / 76 Remontées 34 / 46 Webcams"
+  const report = meteored(html, 'test', new Date('2026-12-26T14:00Z'))
+  assert.equal(report.trailsOpen, 49)
+  assert.equal(report.skiableKmOpen, null)
+  assert.throws(() => meteored(html, 'test', new Date('2026-12-27T14:00Z')))
 })

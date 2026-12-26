@@ -1,6 +1,6 @@
 import { infoBase, infoReport, meteored, scopes, skiIds } from './alternatives.js'
 import type { Resort } from './catalog.js'
-import { currentReport, type SkiReport } from './reports.js'
+import { amount, reportTime, summary, currentReport, type SkiReport } from './reports.js'
 import { SourceCache } from './snapshots.js'
 import { renderReport } from './scraper.js'
 import { parseBulletin, plainText } from './bulletins.js'
@@ -118,7 +118,7 @@ export async function fetchEuropeanReport(r: Resort, first: SkiReport[] = []) {
     return parseBulletin(r, url, html, snow)
   })
   if (['ax-3-domaines', 'guzet', 'krvavec'].includes(r.slug)) sources.push(() => liveWidget(r))
-  if (['avoriaz', 'morzine'].includes(r.slug)) sources.push(async () => {
+  if (['avoriaz', 'morzine', 'la-plagne', 'meribel'].includes(r.slug)) sources.push(async () => {
     const url = 'https://www.tameteo.com/' + r.slug + '/ski'
     return meteored(await page(url), url)
   })
@@ -126,6 +126,15 @@ export async function fetchEuropeanReport(r: Resort, first: SkiReport[] = []) {
   if (info) sources.push(async () => {
     const url = info + 'parte-de-nieve/'
     return infoReport(await page(url), url)
+  })
+  if (r.slug === 'abodi' && info) sources.push(async () => {
+    const text = plainText(await page(info))
+    const row = text.match(/Irati-Abodi FAV (Abierta|Cerrada) \S+ (\d+\/\d+\/\d{4}) Kilómetros ([\d,.]+) \/([\d,.]+) Nieve (\d+) cm/)
+    if (!row) return
+    return summary(reportTime(row[2]), info, {
+      sourceName: 'Infonieve', state: row[1], skiableKmOpen: amount(row[3]),
+      skiableKmTotal: amount(row[4]), snowMax: amount(row[5]),
+    })
   })
   const skiResortFallback = async () => {
     const skiId = skiIds[r.slug] ?? r.slug
@@ -155,7 +164,7 @@ export async function selectReport(slug: string, sources: (() => Promise<SkiRepo
       if (!report) continue
       // Check other sources on zero. A wider domain or yesterday's report
       // cannot establish that this station has reopened.
-      if (fallback && (report.scope || localTime.format(Date.parse(report.asOf)).slice(0, 10) <
+      if (fallback && ((report.scope && (fallback.status === 'closed' || fallback.trailsOpen === 0)) || localTime.format(Date.parse(report.asOf)).slice(0, 10) <
           localTime.format(Date.parse(fallback.asOf)).slice(0, 10))) continue
       if (!needsCheck(report)) {
         if (fallback?.status === 'closed' && (fallback.sourceName === 'Part oficial' ||

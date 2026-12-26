@@ -25,7 +25,7 @@ export function mergeSnapshot(item: Snapshot, previous: Snapshot | undefined, no
     checkedAt: updated ? new Date(now).toISOString() : previous?.checkedAt,
     liveCounter: updated ? item.liveCounter : previous?.liveCounter ?? false,
     weather: item.weather ?? previous?.weather ?? null,
-    webcams: item.webcams.some(c => c.previewUrl) ? item.webcams :
+    webcams: !item.webcams.length ? previous?.webcams ?? [] : item.webcams.some(c => c.previewUrl) ? item.webcams :
       [...(previous?.webcams.filter(c => c.previewUrl) ?? []), ...item.webcams],
     circuits: item.circuits ?? previous?.circuits,
   }

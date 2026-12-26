@@ -3,7 +3,7 @@ import { summary, amount, reportTime } from './reports.js'
 import { counts, depths, plainText } from './bulletins.js'
 
 export const skiIds: Record<string, string> = {
-  'alpe-huez': 'alpe-dhuez', 'les-deux-alpes': 'les-2-alpes',
+  'les-arcs': 'les-arcs-peisey-vallandry-paradiski', 'alpe-huez': 'alpe-dhuez', 'les-deux-alpes': 'les-2-alpes',
   'serre-chevalier': 'serre-chevalier-briancon-chantemerle-villeneuve-la-salle-le-monetier-les-bains',
   'breuil-cervinia': 'zermatt-breuil-cervinia-valtournenche-matterhorn',
   'cortina-ampezzo': 'cortina-dampezzo', courmayeur: 'courmayeur-checrouit-val-veny',
@@ -17,7 +17,7 @@ export const skiIds: Record<string, string> = {
   chamonix: 'brevent-flegere-chamonix',
 }
 export const scopes: Record<string, string> = {
-  chamonix: 'Sector Brévent–Flégère', sestriere: 'Domini Via Lattea',
+  'les-arcs': 'Domini Les Arcs–Peisey-Vallandry', chamonix: 'Sector Brévent–Flégère', sestriere: 'Domini Via Lattea',
   'breuil-cervinia': 'Domini Zermatt–Cervinia–Valtournenche', zermatt: 'Domini Zermatt–Cervinia–Valtournenche',
 }
 
