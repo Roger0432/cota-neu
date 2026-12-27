@@ -4,7 +4,8 @@ import { groups, zones, type Zone } from './zones'
 
 export default function ZonePicker({ zone, onZone }: { zone: Zone; onZone: (zone: Zone) => void }) {
     const [open, setOpen] = useState(false)
-    const [range, setRange] = useState(zone.range ?? 'Pirineus')
+    const index = groups.findIndex(group => group.range === zone.range)
+    const activeGroup = groups[index]
     const root = useRef<HTMLDivElement>(null)
     const button = useRef<HTMLButtonElement>(null)
     useEffect(() => {
@@ -19,19 +20,24 @@ export default function ZonePicker({ zone, onZone }: { zone: Zone; onZone: (zone
         onBlur={e => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false) }}
         onKeyDown={e => { if (e.key === 'Escape') { setOpen(false); button.current?.focus() } }}>
         <button ref={button} className="area" type="button" aria-expanded={open} aria-label={'Canvia de zona · ' + zone.label}
-            onClick={() => { setRange(zone.range ?? 'Pirineus'); setOpen(!open) }}>
+            onClick={() => { setOpen(!open) }}>
             <MapPin size={16}/><span>{zone.label}</span><ChevronDown size={14}/>
         </button>
         {open && <div className="zone-menu">
             <div className="ranges" role="group" aria-label="Serralada">
-                {(['Pirineus','Alps'] as const).map(item => <button key={item} type="button" aria-pressed={range === item}
-                    onClick={() => setRange(item)}>{item}</button>)}
+                <span aria-hidden="true" style={{ transform: `translateX(${index * 100}%)` }} />
+                {groups.map(group => <button key={group.id} type="button" aria-pressed={group === activeGroup}
+                    title={group.range ? undefined : group.label}
+                    aria-label={group.range ?? group.label}
+                    onClick={() => { if (group.id !== zone.id) onZone(group) }}>
+                    {group.range ?? 'Tots'}
+                </button>)}
             </div>
-            {[...groups, ...zones.filter(z => z.range === range)].map(z => <button type="button" key={z.id} aria-pressed={z.id === zone.id}
+            {zone.range && zones.filter(z => z.range === zone.range).map(z => <button type="button" key={z.id} aria-pressed={z.id === zone.id}
                 onClick={() => {
                     setOpen(false)
                     button.current?.focus()
-                    if (z.id !== zone.id) onZone(z)
+                    onZone(z.id === zone.id ? activeGroup : z)
                 }}>{z.label}{zone.id === z.id && <Check size={17}/>}</button>)}
         </div>}
     </div>
