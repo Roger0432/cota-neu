@@ -75,6 +75,6 @@ Connecta Neon Free al projecte de producció de l’API amb DATABASE_URL. La pri
 
 ### Webcams
 
-Cada sincronització comprova les imatges de les galeries de cada estació. La tasca descodifica les captures, descarta els duplicats exactes dins de l’estació i separa les galeries dels enllaços a càmeres individuals. Les panoràmiques de Roundshot fan servir la miniatura del visor. Si una càmera d’Infonieve està fora de servei es busca la captura desada de la mateixa càmera i se n’indica la data de desament. Les captures amb més de 36 hores s’identifiquen com a arxiu. Les imatges continuen allotjades a les fonts originals.
+Cada sincronització comprova les imatges de les galeries de cada estació. La tasca descodifica les captures, descarta els duplicats exactes dins de l’estació i separa les galeries dels enllaços a càmeres individuals. Les panoràmiques de Roundshot fan servir la miniatura del visor. Per als enllaços temporals d’Infonieve es prioritza la captura horària persistent de la mateixa càmera i se n’indica la data de desament. Les captures amb més de 36 hores s’identifiquen com a arxiu. Les imatges continuen allotjades a les fonts originals.
 
 Per renovar només les càmeres, selecciona **Actions → Refresh station data → Run workflow → Refresh only the webcam galleries**. Aquesta opció conserva les dades i dates dels parts i les previsions. El registre mostra els recomptes i les incidències per estació. La llista resumida usa `GET /api/resorts?zone=totes&view=list` i les fitxes carreguen les càmeres amb `GET /api/resorts/:slug`.

@@ -48,3 +48,19 @@ test('Each Roundshot player resolves its own preview and galleries remain separa
   assert.deepEqual(cameras.map(c => c.previewUrl), ['https://baqueira.roundshot.com/cams/1/thumbnail','https://baqueira.roundshot.com/cams/2/thumbnail'])
   assert.deepEqual(links, [original[2]])
 })
+
+test('Temporary Infonieve images use a verified persistent snapshot and its own date', async () => {
+  const img = '<div class="webcam_table"><img class="webcam" rel="webcam_123" alt="Base" src="https://www.infonieve.es/webcams/example_2026-12-26-17-55-123.jpg"></div>'
+  const cams = infoCameras(img, 'https://www.infonieve.es/estacion-esqui/test/webcams/')
+  const archive = async () => '<img class="webcam" src="//www.infonieve.es/files/historico/2026/123_2026-12-26-17-630.jpg"><div class="histocam_img_txt">Imagen guardada el 26/12/2026 a las 17h CET</div>'
+  const result = await checkedCameras(cams, async url => ({ hash: url }), archive)
+  assert.match(result.verified[0].previewUrl, /files\/historico/)
+  assert.equal(result.verified[0].capturedAt, undefined)
+  assert.equal(result.verified[0].savedAt, '2026-12-26T16:00:00.000Z')
+  const fallback = await checkedCameras(cams, async url => {
+    if (url.includes('/files/')) throw Error('Unavailable')
+    return { hash: url }
+  }, archive)
+  assert.equal(fallback.verified[0].previewUrl, cams[0].previewUrl)
+  assert.equal(fallback.verified[0].savedAt, undefined)
+})

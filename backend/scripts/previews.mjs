@@ -56,7 +56,7 @@ export async function inspectImage(url) {
   return { hash: createHash('sha256').update(bytes).digest('hex'), width, height, size: bytes.length }
 }
 
-export async function checkedCameras(candidates, inspect = inspectImage) {
+export async function checkedCameras(candidates, inspect = inspectImage, loadPage = page) {
   const verified = []
   const audit = []
   const hashes = new Set()
@@ -65,12 +65,18 @@ export async function checkedCameras(candidates, inspect = inspectImage) {
     const row = { name: cam.name, provider: cam.provider, status: 'failed' }
     audit.push(row)
     const urlsToCheck = [...new Set([cam.previewUrl, alternative].filter(Boolean))]
-    if (archiveId) urlsToCheck.push(null)
+    // Infonieve rotates temporary jpg paths to an SVG placeholder after a
+    // short window. Prefer its persistent, camera-specific hourly snapshot.
+    if (archiveId) {
+      if (cam.previewUrl.startsWith('https://www.infonieve.es/webcams/')) urlsToCheck.unshift(null)
+      else urlsToCheck.push(null)
+    }
     for (let url of urlsToCheck) {
+      let selected = cam
       if (!url) {
-        const archive = await archiveImage({ ...cam, archiveId }, page).catch(() => undefined)
+        const archive = await archiveImage({ ...cam, archiveId }, loadPage).catch(() => undefined)
         if (!archive) continue
-        Object.assign(cam, archive)
+        selected = { ...cam, ...archive, capturedAt: undefined }
         url = archive.previewUrl
       }
       if (!url.startsWith('https://')) continue
@@ -82,7 +88,7 @@ export async function checkedCameras(candidates, inspect = inspectImage) {
         hashes.add(hash)
         delete row.error
         Object.assign(row, { status: 'ok', width, height, size })
-        verified.push({ ...cam, url: cam.url === cam.previewUrl ? url : cam.url, previewUrl: url })
+        verified.push({ ...selected, url: selected.url === selected.previewUrl ? url : selected.url, previewUrl: url })
         break
       } catch (error) { row.error = error.message }
     }
@@ -101,7 +107,7 @@ export async function previews(items) {
       const { cameras, links } = await discover(r, item.webcams, page, (label, error) => warnings.push(label + ': ' + error))
       const { verified, audit } = await checkedCameras(cameras)
       // Keep the full set of views. Order dated, older captures last.
-      const old = c => c.savedAt || (c.capturedAt && Date.now() - Date.parse(c.capturedAt) > 36 * 3600000)
+      const old = c => Date.now() - Date.parse(c.savedAt ?? c.capturedAt) > 36 * 3600000
       item.webcams = verified.sort((a,b) => Number(!!old(a)) - Number(!!old(b)))
       item.cameraLinks = links
       for (const cam of verified) {
