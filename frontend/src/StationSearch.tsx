@@ -1,3 +1,4 @@
+import { track } from './AnalyticsConsent'
 import { useEffect, useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Search, ArrowUpRight, Plus, X } from 'lucide-react'
@@ -112,9 +113,10 @@ export default function StationSearch({ onPick, exclude = [], expandOnMobile = f
                 return onPick ? <button key={entry.slug} type="button" onClick={() => {
                     setQuery('')
                     setFocused(false)
+                    track('search_resort', { resort: entry.slug })
                     onPick(entry.slug)
                 }}>{label}<Plus size={18}/></button>
-                    : <a key={entry.slug} href={'/estacions/' + entry.slug}>{label}<ArrowUpRight size={17}/></a>
+                    : <a key={entry.slug} onClick={() => track('search_resort', { resort: entry.slug })} href={'/estacions/' + entry.slug}>{label}<ArrowUpRight size={17}/></a>
             })}
         </div>}
     </div>

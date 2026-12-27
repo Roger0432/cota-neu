@@ -1,0 +1,14 @@
+.ga-settings { background: none; border: 0; color: inherit; text-decoration: underline; padding: 8px 0; cursor: pointer; }
+.ga-panel {
+  position: fixed; inset: auto 16px max(16px, env(safe-area-inset-bottom)) auto;
+  width: min(390px, calc(100vw - 32px)); max-height: 85dvh; overflow: auto;
+  z-index: 3000; padding: 20px; background: white; color: var(--ink);
+  border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 8px 40px #16283a30;
+  text-align: left;
+}
+.ga-panel h2 { font-size: 18px; }
+.ga-panel p { margin: 10px 0 16px; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.ga-panel a { text-decoration: underline; color: var(--blue); }
+.ga-panel div { display: flex; gap: 10px; }
+.ga-panel button { flex: 1; background: var(--blue); color: white; font: 600 15px var(--heading); min-height: 44px; cursor: pointer; border: 0; border-radius: 10px; }
+.ga-panel button:hover { background: var(--ink); }

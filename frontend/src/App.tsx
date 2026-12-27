@@ -1,3 +1,4 @@
+import { AnalyticsConsent, track } from './AnalyticsConsent'
 import { OptionMenu } from './FilterMenu'
 import { StationSkeletons, DetailSkeleton } from './Skeleton'
 import ZonePicker from './ZonePicker'
@@ -148,10 +149,10 @@ function Dashboard({ state, zone, onZone, onRetry }: {
             <OptionMenu<Filter> label="Estat de les pistes" title="Filtra per estat" active={filter !== 'all'}
                 trigger={<SlidersHorizontal size={19} aria-hidden="true"/>}
                 options={{ all: 'Totes', skiing: 'Amb pistes obertes', closed: 'Sense pistes obertes' }}
-                value={filter} onChange={setFilter}/>
+                value={filter} onChange={value => { setFilter(value); track('apply_filter', { filter_name: value }) }}/>
             <OptionMenu<SortOrder> label="Ordena per" title={'Ordena per ' + sortOptions[order]} active={order !== 'name'}
                 trigger={<ArrowUpDown size={20} aria-hidden="true"/>}
-                options={sortOptions} value={order} onChange={setOrder}/>
+                options={sortOptions} value={order} onChange={value => { setOrder(value); track('sort_resorts', { sort_order: value }) }}/>
         </div>
         {state.status === 'ready' && resorts.length > 0 && resorts.every(resort => !resort.weather) && <p className="notice">La previsió meteorològica no està disponible en aquest moment.</p>}
         {state.status === 'loading' ? <StationSkeletons/>
@@ -258,7 +259,7 @@ function SkiPanel({ resort }: { resort: Resort }) {
                 </div>)}</dl>
             </>}
             <p>{oldReportDate ? `El darrer part publicat, del ${formatTime(oldReportDate)}, està desactualitzat.` : resort.slug === 'abodi' ? 'Obertura dels circuits sense confirmar.' : 'No s’ha pogut verificar l’obertura de pistes.'}</p>
-            <a href={resort.website} target="_blank" rel="noopener noreferrer">{resort.slug === 'abodi' ? 'Consulta els circuits d’Abodi' : 'Consulta l’estat de les pistes'} <ExternalLink size={15} aria-hidden="true" /></a>
+            <a href={resort.website} onClick={() => track('click_official_website', { resort: resort.slug })} target="_blank" rel="noopener noreferrer">{resort.slug === 'abodi' ? 'Consulta els circuits d’Abodi' : 'Consulta l’estat de les pistes'} <ExternalLink size={15} aria-hidden="true" /></a>
         </div>}
     </section>
 }
@@ -375,7 +376,7 @@ function ResortDetail({ resort }: { resort: Resort }) {
                     </details> : resort.trailMapFormat && <a className="external" href={trailMapUrl(resort.slug)}>
                         <Download size={17} aria-hidden="true" /> Plànol{resort.trailMapProvider && " · " + resort.trailMapProvider}
                     </a>}
-                    <a className="external map-link" href={resort.website} target="_blank" rel="noopener noreferrer"><ExternalLink size={17} aria-hidden="true" /> Web oficial</a>
+                    <a className="external map-link" href={resort.website} onClick={() => track('click_official_website', { resort: resort.slug })} target="_blank" rel="noopener noreferrer"><ExternalLink size={17} aria-hidden="true" /> Web oficial</a>
                 </div>
             </div>
             {showShareOptions && <section className="share-options" aria-label="Comparteix l’estació">
@@ -436,6 +437,7 @@ export default function App() {
     }, [path])
 
     function changeZone(next: Zone) {
+        track('select_region', { region_id: next.id })
         selectZone(next)
         setZone(next)
         setState({ status: 'loading' })
@@ -471,6 +473,7 @@ export default function App() {
             <div>
                 <p>Parts dels webs oficials, Lumiplan, InfoSnow, Suïssa Turisme, ATUDEM i <a href="https://esqui.aralleida.cat/">Neu de Lleida</a>. Fonts complementàries d’Esquiades, OnTheSnow i Skiresort. Cada fitxa enllaça el part utilitzat.</p>
                 <p>Previsions i estimacions d’<a href="https://open-meteo.com/">Open-Meteo</a> i dades de pistes i webcams d’<a href="https://dadesobertes.fgc.cat/">FGC</a>, adaptades sota <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+                <AnalyticsConsent resort={state.status === 'ready' && slug ? state.resorts[0]?.slug : undefined} map={state.status === 'map'} />
             </div>
         </div></footer>
     </>
