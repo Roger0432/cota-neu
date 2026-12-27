@@ -1,3 +1,5 @@
+import { OptionMenu } from './FilterMenu'
+import { StationSkeletons, DetailSkeleton } from './Skeleton'
 import ZonePicker from './ZonePicker'
 import Comparison from './Comparison'
 import StationSearch from './StationSearch'
@@ -144,21 +146,16 @@ function Dashboard({ state, zone, onZone, onRetry }: {
         </div>
         <div className="controls" role="group" aria-label="Filtra i ordena les estacions">
             <ZonePicker zone={zone} onZone={onZone} />
-            <label className={filter === 'all' ? '' : 'active'} title="Filtra per estat">
-                <SlidersHorizontal size={19} aria-hidden="true"/>
-                <select aria-label="Estat de les pistes" value={filter} onChange={e => setFilter(e.target.value as Filter)}>
-                    <option value="all">Totes</option><option value="skiing">Amb pistes obertes</option><option value="closed">Sense pistes obertes</option>
-                </select>
-            </label>
-            <label className={order === 'name' ? '' : 'active'} title={'Ordena per ' + sortOptions[order]}>
-                <ArrowUpDown size={20} aria-hidden="true"/>
-                <select aria-label="Ordena per" value={order} onChange={e => setOrder(e.target.value as SortOrder)}>
-                    {Object.entries(sortOptions).map(([value,label]) => <option key={value} value={value}>{label}</option>)}
-                </select>
-            </label>
+            <OptionMenu<Filter> label="Estat de les pistes" title="Filtra per estat" active={filter !== 'all'}
+                trigger={<SlidersHorizontal size={19} aria-hidden="true"/>}
+                options={{ all: 'Totes', skiing: 'Amb pistes obertes', closed: 'Sense pistes obertes' }}
+                value={filter} onChange={setFilter}/>
+            <OptionMenu<SortOrder> label="Ordena per" title={'Ordena per ' + sortOptions[order]} active={order !== 'name'}
+                trigger={<ArrowUpDown size={20} aria-hidden="true"/>}
+                options={sortOptions} value={order} onChange={setOrder}/>
         </div>
         {state.status === 'ready' && resorts.length > 0 && resorts.every(resort => !resort.weather) && <p className="notice">La previsió meteorològica no està disponible en aquest moment.</p>}
-        {state.status === 'loading' ? <div className="message" role="status">Carregant les estacions…</div>
+        {state.status === 'loading' ? <StationSkeletons/>
             : state.status === 'error' ? <div className="message" role="alert">
                 <h2>No s’han pogut carregar les dades</h2><button type="button" onClick={onRetry}>Torna-ho a provar</button>
             </div>
@@ -463,7 +460,7 @@ export default function App() {
             {notFound ? <div className="container message"><h1>Pàgina no trobada</h1><a href="/">Torna a l’inici</a></div>
                 : comparing ? <Comparison />
                 : path === '/' ? <Dashboard state={state} zone={zone} onZone={changeZone} onRetry={() => { setState({ status: 'loading' }); setAttempt(value => value + 1) }} />
-                : state.status === 'loading' ? <div className="container message" role="status">{slug ? 'Carregant la fitxa…' : 'Carregant les estacions…'}</div>
+                : state.status === 'loading' ? slug ? <DetailSkeleton/> : <div className="container message" role="status">Carregant les estacions…</div>
                     : state.status === 'error' ? <div className="container message" role="alert">
                         <h2>No s’han pogut carregar les dades</h2>
                         <button type="button" onClick={() => { setState({ status: 'loading' }); setAttempt(value => value + 1) }}>Torna-ho a provar</button>
