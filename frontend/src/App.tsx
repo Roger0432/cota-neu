@@ -6,7 +6,7 @@ import StationSearch from './StationSearch'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import {
     ArrowLeft, CableCar, Camera, SlidersHorizontal, Columns3, Layers, Route, Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudRain, CloudSnow,
-    Download, ExternalLink, MapPin, MoreHorizontal, MountainSnow, Navigation, List, Map as MapIcon, ArrowUpDown, Share2, Snowflake, Sun, Thermometer, Wind,
+    Download, ExternalLink, MapPin, MoreHorizontal, MountainSnow, Navigation, List, ArrowUpDown, Share2, Snowflake, Sun, Thermometer, Wind,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { groups, initialZone, selectZone, zones, type Zone } from './zones'
@@ -448,10 +448,10 @@ export default function App() {
     return <>
         <header className="site-header"><div className="container site-nav">
             <Brand />
-            <StationSearch />
+            <StationSearch expandOnMobile />
             <nav aria-label="Principal">
                 <a href={`/?zona=${activeZone}#estacions`} aria-current={path === '/' ? 'page' : undefined} aria-label="Estacions"><List size={21}/><span>Estacions</span></a>
-                <a href={`/mapa?zona=${activeZone}`} aria-current={isMap ? 'page' : undefined} aria-label="Mapa"><MapIcon size={20}/><span>Mapa</span></a>
+                <a href={`/mapa?zona=${activeZone}`} aria-current={isMap ? 'page' : undefined} aria-label="Mapa"><MapPin size={20}/><span>Mapa</span></a>
                 <a href="/comparador" aria-current={comparing ? 'page' : undefined} aria-label="Comparador"><Columns3 size={20}/><span>Comparador</span></a>
             </nav>
         </div></header>

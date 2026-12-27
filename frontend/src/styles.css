@@ -410,3 +410,34 @@ button { cursor: pointer; }
     animation: reveal-card 210ms ease-out;
   }
 }
+
+/* Keep the desktop and comparison searches inline. Only the header expands. */
+.search-shell { display: contents; }
+.mobile-search-toggle, .mobile-search-close { display: none; }
+@media (max-width: 44rem) {
+  .site-nav .station-search--expandable { flex: 0 0 44px; width: 44px; margin-left: auto; }
+  .mobile-search-toggle, .mobile-search-close {
+    display: grid; place-items: center; flex: 0 0 44px; width: 44px; height: 44px;
+    padding: 0; border: 0; border-radius: 50%; color: var(--blue); background: transparent;
+  }
+  .mobile-search-toggle:hover, .mobile-search-close:hover { background: #edf5fc; }
+  .site-nav .station-search--expandable .search-shell {
+    display: flex; position: absolute; inset: 0; align-items: center; gap: .45rem;
+    background: white; z-index: 1; visibility: hidden; pointer-events: none;
+  }
+  .site-nav .search-shell .search { flex: 1; width: auto; min-width: 0; }
+  .site-nav .search-shell .search svg { display: block; }
+  .site-nav .station-search--expanded .search-shell { visibility: visible; pointer-events: auto; }
+  .site-nav:has(.station-search--expanded) > .brand,
+  .site-nav:has(.station-search--expanded) > nav,
+  .site-nav .station-search--expanded .mobile-search-toggle { visibility: hidden; }
+  .site-nav .station-search--expandable .matches { z-index: 2; }
+  .site-nav .station-search--expandable:not(.station-search--expanded) .matches { display: none; }
+  @keyframes search-expand {
+    from { clip-path: inset(0 var(--search-right, 0px) 0 var(--search-left, 0px) round 2rem); }
+    to { clip-path: inset(0 0 0 0 round 2rem); }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .site-nav .station-search--expanded .search-shell { animation: search-expand 250ms cubic-bezier(.22, 1, .36, 1); }
+  }
+}
