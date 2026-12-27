@@ -72,7 +72,7 @@ export default function StationSearch({ onPick, exclude = [], expandOnMobile = f
     }).sort((a,b) => a.rank - b.rank || a.name.localeCompare(b.name, 'ca'))
     const open = focused && (!!needle || !!onPick)
     return <div className={'station-search' + (expandOnMobile ? ' station-search--expandable' : '') + (expanded ? ' station-search--expanded' : '')}
-        role="search" onFocus={e => { if (e.target !== toggle.current) setFocused(true) }}
+        role="search" onFocus={e => { if (!toggle.current?.contains(e.target)) setFocused(true) }}
         onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setFocused(false) }}
         onKeyDown={e => {
             if (e.key === 'Escape') {
