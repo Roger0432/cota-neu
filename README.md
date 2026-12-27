@@ -65,7 +65,7 @@ Crea dos projectes de Vercel des del mateix repositori.
 
 ### Actualització de dades
 
-El workflow [.github/workflows/refresh.yml](.github/workflows/refresh.yml) s’executa de 07.00 a 18.00 cada hora (Europe/Madrid). GitHub pot endarrerir les execucions. També es pot iniciar manualment a Actions → Refresh station data → Run workflow sobre main. El workflow només funciona al repositori públic original i usa un runner estàndard de Linux, sense artefactes ni memòria cau d’Actions.
+El workflow [.github/workflows/refresh.yml](.github/workflows/refresh.yml) té 12 execucions programades al dia, cada hora de les 07.17 a les 18.17 (Europe/Madrid). El minut 17 evita el pic de càrrega de l’hora en punt. GitHub pot endarrerir o ometre execucions. També es pot iniciar manualment a Actions → Refresh station data → Run workflow sobre main. El workflow només funciona al repositori públic original i usa un runner estàndard de Linux, sense artefactes ni memòria cau d’Actions.
 
 El runner compila el backend i recull dades de tres zones alhora. Envia el lot complet a POST /api/refresh amb una identitat temporal OIDC. L’API valida la signatura, el destinatari, el repositori, el workflow, la branca i el tipus d’esdeveniment. Si canvien el nom del repositori o el domini de l’API, revisa també backend/src/ingest.ts i backend/scripts/refresh.mjs.
 
