@@ -101,7 +101,6 @@ function ResortCard({ resort }: { resort: Resort }) {
             <Metric icon={Thermometer} label="Temperatura" value={measure(resort.report?.observation?.temperature ?? resort.weather?.temperature, '°C')} />
         </dl>
         {resort.report?.closedSeason && <p className="card-note">Esquí alpí tancat · Temporada {resort.report.closedSeason}</p>}
-        {resort.reportStale && resort.checkedAt && <p className="card-note">Última consulta del part · {formatTime(resort.checkedAt)}</p>}
         {resort.weatherStale && <p className="card-note">Previsió antiga</p>}
     </article>
 }
@@ -231,7 +230,6 @@ function SkiPanel({ resort }: { resort: Resort }) {
             <h2 id="report-title">Part d’esquí</h2>
             {report && !resort.liveCounter && <Status report={report} />}
         </div>
-        {resort.reportStale && resort.checkedAt && <p className="notice">Part pendent d’actualització · Última consulta {formatTime(resort.checkedAt)}</p>}
         {resort.liveCounter && <p className="season-note">Recompte en directe fora de l’horari habitual. Les xifres poden diferir de les de la jornada.</p>}
         {report?.scope && <p className="report-scope">{report.scope}</p>}
         {report?.closedSeason && <p className="season-note">Esquí alpí tancat tota la temporada {report.closedSeason}.</p>}

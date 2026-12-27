@@ -38,8 +38,6 @@ export interface Resort {
     code: number | null
     days: WeatherDay[]
   } | null
-  reportStale?: boolean
-  checkedAt?: string
   liveCounter?: boolean
   weatherStale: boolean
   report: {
