@@ -45,6 +45,14 @@ La web demana totes les fitxes en una sola consulta a `/api/resorts?zone=totes` 
 
 [Investigació inicial de fonts i condicions](docs/data-sources.md)
 
+## Forfets d’un dia
+
+Les targetes i el comparador mostren el preu d’adult per a un dia sencer en la moneda de cada estació. La fitxa inclou les altres categories publicades, la font de les tarifes i l’enllaç de compra o de venda a taquilla. Els límits d’edat depenen de cada operador. Els forfets d’esquí nòrdic i els que cobreixen diverses estacions s’identifiquen a la fitxa i al comparador.
+
+Els imports de la temporada 2026–27 són de referència. Quan el preu varia s’indica l’interval, el preu mínim o la tarifa de temporada alta. El preu final depèn del dia i del canal de venda. No s’hi afegeixen l’assegurança, el lloguer de material ni el cost del suport. A Vall de Núria el comparador mostra el forfet sol i l’enllaç de compra indica el preu amb cremallera.
+
+Les tarifes es revisen manualment a [frontend/src/dayPasses.ts](frontend/src/dayPasses.ts) i no depenen de la sincronització meteorològica. Cada entrada fa servir l’identificador del catàleg d’estacions. Si la botiga també mostra els preus, el mateix enllaç serveix de font. Quan canviï la temporada, revisa els imports i els enllaços abans d’actualitzar `passSeason`. Executa `npm test` dins de `frontend` per comprovar la cobertura del catàleg, les monedes i el format dels imports.
+
 ## Cerca, plànols i webcams
 
 La cerca de la capçalera consulta `GET /api/stations` amb els noms, zones, comarques i identificadors de totes les estacions. No demana els parts. La llista i el mapa comparteixen el mateix selector.
@@ -75,6 +83,6 @@ Connecta Neon Free al projecte de producció de l’API amb DATABASE_URL. La pri
 
 ### Webcams
 
-Cada sincronització comprova les imatges de les galeries de cada estació. La tasca descodifica les captures, descarta els duplicats exactes dins de l’estació i separa les galeries dels enllaços a càmeres individuals. Les panoràmiques de Roundshot fan servir la miniatura del visor. Per als enllaços temporals d’Infonieve es prioritza la captura horària persistent de la mateixa càmera i se n’indica la data de desament. Les captures amb més de 36 hores s’identifiquen com a arxiu. Les imatges continuen allotjades a les fonts originals.
+Cada sincronització comprova les imatges de les galeries de cada estació. La tasca descodifica les captures, descarta els duplicats exactes dins de l’estació i separa les galeries dels enllaços a càmeres individuals. Les panoràmiques de Roundshot fan servir la miniatura del visor. Per als enllaços temporals d’Infonieve es prioritza la captura horària persistent de la mateixa càmera. Les webcams mostren la data i l’hora de captura o, si falten, les de desament. Les imatges continuen allotjades a les fonts originals.
 
 Per renovar només les càmeres, selecciona **Actions → Refresh station data → Run workflow → Refresh only the webcam galleries**. Aquesta opció conserva les dades i dates dels parts i les previsions. El registre mostra els recomptes i les incidències per estació. La llista resumida usa `GET /api/resorts?zone=totes&view=list` i les fitxes carreguen les càmeres amb `GET /api/resorts/:slug`.

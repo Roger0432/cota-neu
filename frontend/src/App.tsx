@@ -3,6 +3,7 @@ import { OptionMenu } from './FilterMenu'
 import { StationSkeletons, DetailSkeleton } from './Skeleton'
 import ZonePicker from './ZonePicker'
 import Comparison from './Comparison'
+import { CardPass, DayPassPanel } from './DayPass'
 import StationSearch from './StationSearch'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import {
@@ -101,8 +102,8 @@ function ResortCard({ resort }: { resort: Resort }) {
             <AccessMetric resort={resort} />
             <Metric icon={Thermometer} label="Temperatura" value={measure(resort.report?.observation?.temperature ?? resort.weather?.temperature, '°C')} />
         </dl>
+        <CardPass resort={resort} />
         {resort.report?.closedSeason && <p className="card-note">Esquí alpí tancat · Temporada {resort.report.closedSeason}</p>}
-        {resort.weatherStale && <p className="card-note">Previsió antiga</p>}
     </article>
 }
 
@@ -171,7 +172,7 @@ function Dashboard({ state, zone, onZone, onRetry }: {
 function WebcamCard({ camera }: { camera: Webcam }) {
     const [imageFailed, setImageFailed] = useState(false)
 
-    const archived = camera.capturedAt && Date.now() - Date.parse(camera.capturedAt) > 36 * 3600000
+    const timestamp = camera.capturedAt ?? camera.savedAt
     return <li>
         <a className="camera-card" href={camera.url} target="_blank" rel="noopener noreferrer">
             <div className="camera-preview">
@@ -183,9 +184,7 @@ function WebcamCard({ camera }: { camera: Webcam }) {
             <span className="camera-name">{camera.name}<ExternalLink size={15} aria-hidden="true" /></span>
             <span className="camera-meta">
                 {camera.provider}
-                {camera.savedAt ? <time dateTime={camera.savedAt}>Desada a l’arxiu · {formatTime(camera.savedAt)}</time> : camera.capturedAt && <time dateTime={camera.capturedAt}>
-                    {archived && 'Arxiu · '}{formatTime(camera.capturedAt)}
-                </time>}
+                {timestamp && <time dateTime={timestamp}>{formatTime(timestamp)}</time>}
             </span>
         </a>
     </li>
@@ -290,7 +289,6 @@ function WeatherPanel({ resort }: { resort: Resort }) {
                 </tr>)}</tbody>
             </table>
             <p className="source">Model Open-Meteo · {measure(weather.elevation, 'm')} · <time dateTime={weather.asOf}>{formatTime(weather.asOf)}</time></p>
-            {resort.weatherStale && <p className="notice">La previsió pot estar desactualitzada.</p>}
         </> : <p className="source">Previsió meteorològica no disponible.</p>}
     </section>
 }
@@ -387,6 +385,7 @@ function ResortDetail({ resort }: { resort: Resort }) {
                 <p role="status">{shareMessage}</p>
             </section>}
         </header>
+        <DayPassPanel resort={resort} />
         <div className="detail-grid">
             <SkiPanel resort={resort} />
             <WeatherPanel resort={resort} />

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 import StationSearch from './StationSearch'
+import { compareDayPass } from './DayPass'
 import { estimatedDepth, fetchResorts, formatDay, formatTime, measure, ratio, snowDepth, type Resort } from './resorts'
 import { zones } from './zones'
 
@@ -45,6 +46,7 @@ function opening(r: Resort) {
 
 const snow: Metric[] = [
     ['Estat', opening],
+    ['Forfet d’un dia · Adult', compareDayPass],
     ['Gruix de neu', depth],
     ['Qualitat', r => r.report?.quality],
     ['Pistes obertes', r => ratio(r.report?.trailsOpen, r.report?.trailsTotal)],
@@ -59,7 +61,7 @@ const snow: Metric[] = [
 const weather: Metric[] = [
     ['Temperatura', r => measure(r.report?.observation?.temperature ?? r.weather?.temperature, '°C')],
     ['Vent', r => measure(r.report?.observation?.wind ?? r.weather?.wind, 'km/h')],
-    ['Previsió actualitzada', r => r.weather && <>{formatTime(r.weather.asOf)}{r.weatherStale && <small>Previsió antiga</small>}</>],
+    ['Data de la previsió', r => r.weather && formatTime(r.weather.asOf)],
 ]
 
 export default function Comparison() {
