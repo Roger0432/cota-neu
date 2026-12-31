@@ -432,7 +432,7 @@ export const dayPasses: Partial<Record<string, DayPass>> = {
         source: 'https://www.vialattea.it/wp-content/uploads/2026/07/Prezziario-ITA_3.pdf',
     },
     'val-gardena': {
-        adult: [75, 83], youth: [52, 58], child: [37, 42], senior: [67, 75],
+        adult: [75, 83], youth: [53, 58], child: [38, 42], senior: [68, 75],
         area: 'Val Gardena i Alpe di Siusi',
         note: 'Descompte del 5 % en línia amb un mínim de dos dies d’antelació.',
         url: 'https://shop.dolomitisuperski.com/home?idlang=en',
