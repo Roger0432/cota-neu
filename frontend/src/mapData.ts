@@ -1,4 +1,5 @@
 import { dayPasses, formatComparisonFare } from './dayPasses.ts'
+import type { Drive } from './driving'
 import type { MapStation } from './resorts'
 
 export const modes = {
@@ -8,13 +9,14 @@ export const modes = {
   fare: { name: 'Forfet adult', unit: '€ / CHF', cuts: [40, 65] },
   temperature: { name: 'Temperatura', unit: '°C', cuts: [-5, 0] },
   snow: { name: 'Nevada prevista', unit: 'cm', cuts: [5, 15] },
+  drive: { name: 'Temps en cotxe', unit: 'min', cuts: [90, 180] },
   distance: { name: 'Distància', unit: 'km', cuts: [50, 150] },
 }
 export type Mode = keyof typeof modes
 export const horizons = [24, 48, 72] as const
 export type Hours = typeof horizons[number]
 export const emptyFilters = {
-  open: false, depth: '', trails: '', km: '', fare: '', currency: 'EUR', distance: '', snow: '',
+  open: false, depth: '', trails: '', km: '', fare: '', currency: 'EUR', distance: '', drive: '', snow: '',
 }
 export type Filters = typeof emptyFilters
 
@@ -33,7 +35,7 @@ export function accumulation(series: NonNullable<MapStation['weather']>['hourlyS
   return Math.round(sum * 10) / 10
 }
 
-export function mapData(station: MapStation, hour: number, hours: Hours, distance: number | null) {
+export function mapData(station: MapStation, hour: number, hours: Hours, distance: number | null, drive?: Drive) {
   const { report, weather, slug } = station
   const pass = dayPasses[slug]
   const fare = Array.isArray(pass?.adult) ? pass.adult[0] : pass?.adult
@@ -51,19 +53,20 @@ export function mapData(station: MapStation, hour: number, hours: Hours, distanc
     temperature: report?.observation?.temperature ?? weather?.temperature ?? null,
     snow: accumulation(weather?.hourlySnow, hour, hours),
     distance,
+    drive: drive?.minutes ?? null,
   }
-  return { station, values, open, estimated, currency: pass?.currency ?? 'EUR', price: pass ? formatComparisonFare(pass) : '—' }
+  return { station, values, drive, open, estimated, currency: pass?.currency ?? 'EUR', price: pass ? formatComparisonFare(pass) : '—' }
 }
 
 export type Row = ReturnType<typeof mapData>
 export function matches(row: Row, filters: Filters) {
   if (filters.open && !row.open) return false
   if (filters.fare && row.currency !== filters.currency) return false
-  return (['depth', 'trails', 'km', 'fare', 'distance', 'snow'] as const).every(key => {
+  return (['depth', 'trails', 'km', 'fare', 'distance', 'drive', 'snow'] as const).every(key => {
     if (!filters[key]) return true
     const value = row.values[key]
     if (value == null) return false
-    return key === 'fare' || key === 'distance' ? value <= Number(filters[key]) : value >= Number(filters[key])
+    return key === 'fare' || key === 'distance' || key === 'drive' ? value <= Number(filters[key]) : value >= Number(filters[key])
   })
 }
 
@@ -72,7 +75,7 @@ export function orderBy(mode: Mode) {
     const first = a.values[mode], second = b.values[mode]
     if (first == null || second == null) return Number(first == null) - Number(second == null)
     if (mode === 'fare' && a.currency !== b.currency) return a.currency === 'EUR' ? -1 : 1
-    const ascending = mode === 'fare' || mode === 'distance' || mode === 'temperature'
+    const ascending = mode === 'fare' || mode === 'distance' || mode === 'drive' || mode === 'temperature'
     return (ascending ? first - second : second - first) || a.station.name.localeCompare(b.station.name, 'ca')
   }
 }

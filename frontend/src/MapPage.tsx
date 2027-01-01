@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { latLng, type LatLng } from 'leaflet'
-import { Check, ChevronRight, Columns3, LocateFixed, Plus, SlidersHorizontal, X } from 'lucide-react'
+import { useMapOrigin } from './useMapOrigin'
+import { Car, Check, ChevronRight, Columns3, LocateFixed, Plus, SlidersHorizontal, X } from 'lucide-react'
 import { zoneIds, type Zone } from './zones'
 import { measure, snowDepth, type MapStation } from './resorts'
 import { band, emptyFilters, horizons, mapData, matches, modes, orderBy, type Hours, type Mode, type Row } from './mapData'
@@ -15,6 +15,7 @@ const numericFilters = {
   fare: 'Preu màxim',
   snow: 'Nevada mínima (cm)',
   distance: 'Distància màx. (km)',
+  drive: 'Trajecte màxim (min)',
 } as const
 
 function currentHour() {
@@ -27,9 +28,8 @@ export default function MapPage({ resorts, zone }: { zone: Zone; resorts: MapSta
   const [hour, setHour] = useState(currentHour)
   const [filters, setFilters] = useState(emptyFilters)
   const [expanded, setExpanded] = useState(false)
-  const [location, setLocation] = useState<LatLng | null>(null)
-  const [locating, setLocating] = useState(false)
-  const [error, setError] = useState('')
+  const { location, times, busy, error, picking, setPicking, locate, route, clear } = useMapOrigin(resorts,
+    () => setFilters(old => ({ ...old, distance: '', drive: '' })), () => setMode('distance'))
   const { selected, toggle, href } = useComparison()
 
   useEffect(() => {
@@ -37,35 +37,25 @@ export default function MapPage({ resorts, zone }: { zone: Zone; resorts: MapSta
     return () => clearInterval(timer)
   }, [])
 
-  function locate() {
+  function changeMode(next: Mode) {
+    setPicking(false)
+    setMode(next)
+  }
+
+  function toggleLocation() {
     if (location) {
-      setLocation(null)
-      setFilters(old => ({ ...old, distance: '' }))
-      if (mode === 'distance') setMode('depth')
-      return
+      clear()
+      if (mode === 'distance' || mode === 'drive') setMode('depth')
+    } else {
+      locate(false)
     }
-    if (!navigator.geolocation) {
-      setError('Aquest navegador no permet obtenir la ubicació.')
-      return
-    }
-    setError('')
-    setLocating(true)
-    navigator.geolocation.getCurrentPosition(({ coords }) => {
-      setLocating(false)
-      setLocation(latLng(coords.latitude, coords.longitude))
-      setMode('distance')
-    }, reason => {
-      setLocating(false)
-      setError(reason.code === 1 ? 'Permet l’accés a la ubicació al navegador per calcular les distàncies.'
-        : 'No s’ha pogut obtenir la ubicació. Torna-ho a provar.')
-    }, { timeout: 10000, maximumAge: 60000 })
   }
 
   const stations = useMemo(() => {
     const ids = zoneIds(zone.id)
     return resorts.filter(s => ids.includes(s.zone) && Number.isFinite(s.latitude) && Number.isFinite(s.longitude))
-      .map(s => mapData(s, hour, hours, location ? location.distanceTo([s.latitude, s.longitude]) / 1000 : null))
-  }, [zone, resorts, hour, hours, location])
+      .map(s => mapData(s, hour, hours, location ? location.distanceTo([s.latitude, s.longitude]) / 1000 : null, times?.get(s.slug)))
+  }, [zone, resorts, hour, hours, location, times])
   const rows = useMemo(() => stations.filter(r => matches(r, filters)).sort(orderBy(mode)), [stations, filters, mode])
   const count = Object.entries(filters).filter(([key, value]) => key !== 'currency' && value).length
   const { cuts: [low, high], unit } = modes[mode]
@@ -90,12 +80,14 @@ export default function MapPage({ resorts, zone }: { zone: Zone; resorts: MapSta
       <strong>{station.name}</strong>
       <span>{station.region}{values.distance != null && ' · ' + label(row, 'distance')}</span>
       <dl>
+        {times && <div><dt>En cotxe</dt><dd>{label(row, 'drive')}{row.drive && ' · ' + measure(row.drive.km, 'km')}</dd></div>}
         <div><dt>Gruix</dt><dd>{row.estimated ? label(row, 'depth') : snowDepth(station.report ?? null)}</dd></div>
         <div><dt>Pistes</dt><dd>{label(row, 'trails')} · {label(row, 'km')}</dd></div>
         <div><dt>Temperatura</dt><dd>{label(row, 'temperature')}</dd></div>
         <div><dt>Nevada · {hours} h</dt><dd>{label(row, 'snow')}</dd></div>
         <div><dt>Forfet adult</dt><dd>{row.price}</dd></div>
       </dl>
+      {row.drive?.access && <span>Fins a {row.drive.access}</span>}
       {station.liveCounter && <span>Recompte fora d’horari</span>}
       {compare(row)}
       <a href={'/estacions/' + station.slug}>Veure fitxa <ChevronRight size={14} /></a>
@@ -105,7 +97,7 @@ export default function MapPage({ resorts, zone }: { zone: Zone; resorts: MapSta
   return <section className="container map-page" aria-label="Explora les estacions">
     <div className="map-tools">
       <label className="map-mode"><span>Mostra</span>
-        <select aria-label="Dada dels marcadors" value={mode} onChange={e => setMode(e.target.value as Mode)}>
+        <select aria-label="Dada dels marcadors" value={mode} onChange={e => changeMode(e.target.value as Mode)}>
           {Object.entries(modes).map(([key, item]) =>
             <option key={key} value={key} disabled={key === 'distance' && !location}>{item.name}</option>)}
         </select>
@@ -113,14 +105,34 @@ export default function MapPage({ resorts, zone }: { zone: Zone; resorts: MapSta
       <button type="button" aria-expanded={expanded} aria-controls="map-filters" onClick={() => setExpanded(!expanded)}>
         <SlidersHorizontal size={17}/> Filtres{count > 0 && ' · ' + count}
       </button>
-      <button type="button" aria-pressed={!!location} disabled={locating} onClick={locate}>
-        <LocateFixed size={18}/>{location ? 'Treu la ubicació' : locating ? 'Localitzant…' : 'Ubica’m'}
+      <button type="button" aria-pressed={mode === 'drive'} onClick={() => changeMode(mode === 'drive' ? 'depth' : 'drive')}>
+        <Car size={18}/> Trajecte
+      </button>
+      <button type="button" aria-pressed={!!location} disabled={!!busy && !location} onClick={toggleLocation}>
+        <LocateFixed size={18}/>{location ? 'Treu l’origen' : busy ? 'Un moment…' : 'Ubica’m'}
       </button>
       <span className="map-count" role="status">{rows.length} de {stations.length} estacions</span>
     </div>
     {stations.length > 0 && stations.every(r => !('report' in r.station)) &&
       <p className="notice" role="status">No s’han pogut carregar els parts ni la previsió. Pots consultar les ubicacions i els preus.</p>}
-    {error && <p className="notice" role="alert">{error}</p>}
+    {mode === 'drive' && <div className="drive-panel">
+      <div aria-live="polite">
+        <strong>{busy === 'routing' ? 'Calculant els trajectes…' : busy === 'locating' ? 'Obtenint la ubicació…'
+          : picking ? 'Marca la sortida al mapa' : times ? 'Temps en cotxe per carretera' : 'Des d’on surts?'}</strong>
+        <p>{!times && 'Per calcular les rutes, s’envia el punt aproximat a '}
+          <a href="https://project-osrm.org/" target="_blank" rel="noopener noreferrer">OSRM</a>
+          {' · '}<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a>
+          {' · '}Sense trànsit en directe.
+        </p>
+      </div>
+      {!busy && !picking && !times && <button onClick={() => location ? route(location) : locate(true)}>
+        <LocateFixed size={16}/> {location ? 'Calcula des de l’origen' : 'Des d’on soc'}
+      </button>}
+      {!busy && <button onClick={() => setPicking(!picking)}>
+        {picking ? 'Cancel·la' : times ? 'Canvia la sortida' : 'Tria al mapa'}
+      </button>}
+    </div>}
+    {error && !picking && <p className="notice" role="alert">{error}</p>}
     <div className="map-filters" id="map-filters" hidden={!expanded}>
       <div className="map-fields">
         {(Object.keys(numericFilters) as (keyof typeof numericFilters)[]).map(key =>
@@ -129,8 +141,8 @@ export default function MapPage({ resorts, zone }: { zone: Zone; resorts: MapSta
             <div className="filter-field">
               <input id={'min-' + key} type="number" inputMode="decimal" min="0" step="any"
                 max={key === 'trails' ? 100 : undefined} value={filters[key]}
-                disabled={key === 'distance' && !location}
-                placeholder={key === 'distance' && !location ? 'Prem Ubica’m' : 'Sense límit'}
+                disabled={(key === 'distance' && !location) || (key === 'drive' && !times)}
+                placeholder={key === 'distance' && !location ? 'Prem Ubica’m' : key === 'drive' && !times ? 'Prem Trajecte' : 'Sense límit'}
                 onChange={e => setFilters({ ...filters, [key]: e.target.valueAsNumber < 0 ? '' : e.target.value })}/>
               {key === 'fare' && <select aria-label="Moneda del preu màxim" value={filters.currency}
                 onChange={e => setFilters({ ...filters, currency: e.target.value })}>
@@ -156,22 +168,25 @@ export default function MapPage({ resorts, zone }: { zone: Zone; resorts: MapSta
       <a href={href}><Columns3 size={16}/> Compara ({selected.length}/{limit})</a>
     </div>}
     <div className="map-layout">
-      <div className="map-frame">
-        <StationMap rows={rows} mode={mode} location={location} title={'Mapa d’estacions · ' + zone.label} renderPopup={detail}/>
-        {!rows.length && <div className="map-empty" role="status">Cap estació compleix els filtres.
+      <StationMap rows={rows} mode={mode} location={location} title={'Mapa d’estacions · ' + zone.label}
+        renderPopup={detail} pickOrigin={picking ? route : undefined} cancelPick={() => setPicking(false)}>
+        {!picking && !rows.length && <div className="map-empty" role="status">Cap estació compleix els filtres.
           <button type="button" onClick={() => setFilters(emptyFilters)}>Neteja els filtres</button></div>}
         <div className="map-legend" aria-label="Llegenda">
           <strong>{modes[mode].name}{mode === 'snow' && ' · ' + hours + ' h'} ({unit})</strong>
           <span className="band-low">&lt; {low}</span><span className="band-mid">{low} a &lt; {high}</span>
           <span className="band-high">≥ {high}</span><span className="band-unknown">Sense dades</span>
         </div>
-      </div>
+      </StationMap>
       <aside className="map-sidebar" aria-labelledby="map-stations-title">
-        <h2 id="map-stations-title">{mode === 'distance' ? 'Més properes' : 'Estacions'}</h2>
+        <h2 id="map-stations-title">{mode === 'distance' ? 'Més properes' : mode === 'drive' && times ? 'Trajectes més curts' : 'Estacions'}</h2>
         <ul className="map-stations">{rows.map(row => <li key={row.station.slug}>
           <a href={'/estacions/' + row.station.slug}>
-            <span><strong>{row.station.name}</strong><small>{row.station.region}
-              {location && mode !== 'distance' && ' · ' + label(row, 'distance')}</small></span>
+            <span><strong>{row.station.name}</strong>
+              {mode === 'drive' && row.drive
+                ? <small>{row.drive.access ? 'Fins a ' + row.drive.access : row.station.region} · {measure(row.drive.km, 'km')}</small>
+                : <small>{row.station.region}{location && mode !== 'distance' && mode !== 'drive' && ' · ' + label(row, 'distance')}</small>}
+            </span>
             <b className={'band-' + band(row, mode)}>{label(row, mode)}</b>
           </a>
           {compare(row, true)}
@@ -181,7 +196,7 @@ export default function MapPage({ resorts, zone }: { zone: Zone; resorts: MapSta
     <p className="map-note">Els grups mostren la primera estació segons l’ordre de la llista. Prem un marcador amb «+» per veure les altres.
       {(mode === 'depth' || filters.depth) && ' El gruix indica el màxim del part. ≈ indica una estimació d’Open-Meteo.'}
       {(mode === 'fare' || filters.fare) && ' Forfet d’adult d’un dia. ≥ indica el preu mínim. No es converteixen monedes.'}
-      {location && ' Distàncies en línia recta des de la teva ubicació.'}
+      {location && ' La distància és en línia recta. El trajecte és per carretera fins a prop de l’estació.'}
     </p>
   </section>
 }

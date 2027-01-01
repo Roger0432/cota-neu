@@ -43,3 +43,45 @@ test('Missing readings stay distinct from zero and estimates respect stale forec
   const far = mapData(station, hour, 24, 100)
   assert.deepEqual([missing, far, row].sort(orderBy('distance')), [row, far, missing])
 })
+
+test('Driving times use one routing matrix with an approximate origin and preserve unreachable destinations', async t => {
+  const { drivingTimes, duration } = await import('./src/driving.ts')
+  const locations = [
+    { slug: 'first', latitude: 42, longitude: 1 },
+    { slug: 'missing', latitude: 43, longitude: 2 },
+    { slug: 'last', latitude: 44, longitude: 3 },
+  ]
+  const request = t.mock.method(globalThis, 'fetch', async url => {
+    assert.equal(new URL(url).pathname, '/table/v1/driving/2.170,41.390;1,42;2,43;3,44')
+    return Response.json({ code: 'Ok', durations: [[0, 3720, null, 600]], distances: [[0, 72300, null, 5200]] })
+  })
+  const times = await drivingTimes({ lat: 41.39011, lng: 2.17012 }, locations, new AbortController().signal)
+  assert.equal(request.mock.callCount(), 1)
+  assert.deepEqual(times.get('first'), { minutes: 62, km: 72.3 })
+  assert.equal(times.has('missing'), false)
+  assert.deepEqual(times.get('last'), { minutes: 10, km: 5.2 })
+  assert.deepEqual([null, 0, 45, 60, 62].map(duration), ['—', '0 min', '45 min', '1 h', '1 h 2 min'])
+})
+
+test('The drive limit and sort use road time independently of straight-line distance', () => {
+  const fast = mapData(station, hour, 24, 58, { minutes: 60, km: 80 })
+  const slow = mapData(station, hour, 24, 32, { minutes: 95, km: 94 })
+  const unknown = mapData(station, hour, 24, 10)
+  const filters = { ...emptyFilters, drive: '60' }
+  assert.equal(matches(fast, filters), true)
+  assert.equal(matches(slow, filters), false)
+  assert.equal(matches(unknown, filters), false)
+  assert.deepEqual([unknown, slow, fast].sort(orderBy('drive')), [fast, slow, unknown])
+})
+
+test('Vall de Núria routes end at Queralbs rather than at the isolated resort', async t => {
+  const { drivingTimes } = await import('./src/driving.ts')
+  t.mock.method(globalThis, 'fetch', async url => {
+    assert.match(new URL(url).pathname, /;2\.165,42\.352$/)
+    return Response.json({ code: 'Ok', durations: [[0, 7080]], distances: [[0, 125000]] })
+  })
+  const times = await drivingTimes({ lat: 41.39, lng: 2.17 }, [
+    { slug: 'vall-de-nuria', latitude: 42.397721, longitude: 2.158710 },
+  ], new AbortController().signal)
+  assert.match(times.get('vall-de-nuria').access, /Queralbs/)
+})

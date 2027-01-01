@@ -136,3 +136,92 @@
   .map-count { grid-row: auto; }
   .map-fields { grid-template-columns: minmax(0, 1fr); }
 }
+
+.map-display {
+  display: flex;
+  gap: .45rem;
+  position: absolute;
+  z-index: 1;
+  top: max(10px, env(safe-area-inset-top));
+  left: max(10px, env(safe-area-inset-left));
+}
+.map-display label { position: relative; }
+.map-display label svg {
+  position: absolute;
+  top: 50%;
+  left: .65rem;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--blue);
+}
+.map-display :is(button, select) { box-shadow: 0 2px 8px #132f5030; min-height: 40px; }
+.map-display select { padding: .5rem .3rem .5rem 2rem; }
+.map-display button { width: 40px; padding: 0; color: var(--blue); }
+.map-frame.map-full, .map-frame:fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 4000;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  border: none;
+  border-radius: 0;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+body:has(.map-full) { overflow: hidden; }
+.map-full .map-canvas, .map-frame:fullscreen .map-canvas { min-height: 0; }
+.map-canvas.picking { cursor: crosshair; }
+.map-hint {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 6rem;
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  width: max-content;
+  max-width: 94%;
+  background: #123457;
+  color: white;
+  padding: .55rem .8rem;
+  border-radius: .75rem;
+  font-size: .88rem;
+  font-weight: 600;
+  box-shadow: 0 2px 10px #132f5040;
+}
+.map-hint button { min-height: 36px; padding: .3rem .6rem; }
+.drive-panel {
+  border-radius: 1rem;
+  padding: .9rem 1rem;
+  display: flex;
+  gap: .65rem;
+  align-items: center;
+  flex-wrap: wrap;
+  background: white;
+  border: 1px solid var(--line);
+  margin: .65rem 0;
+}
+.drive-panel > div { flex: 1 1 20rem; }
+.drive-panel strong { font: 800 1rem var(--heading); }
+.drive-panel p { margin-top: .2rem; font-size: .85rem; color: var(--muted); line-height: 1.45; }
+.drive-panel button:first-of-type { background: var(--pin-blue); color: white; }
+.map-frame .leaflet-control-attribution { font-size: .67rem; }
+@media (max-width: 40rem) {
+  .map-tools { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .35rem; }
+  .map-tools button { padding: .35rem .15rem; font-size: .8rem; gap: .25rem; }
+  .map-tools button svg { flex: none; }
+  .drive-panel { gap: .5rem; padding: .8rem; }
+  .drive-panel button { flex: auto; font-size: .83rem; padding: .5rem; }
+  .station-popup { font-size: .77rem; }
+  .station-popup dl div { padding: .14rem 0; }
+  .station-popup button { min-height: 37px; }
+  .map-hint { bottom: 7rem; }
+}
+@media (max-width: 23rem) {
+  .map-tools button svg { display: none; }
+  .map-display select { font-size: .82rem; }
+}
+@media (max-height: 30rem) {
+  .map-full .map-legend { display: none; }
+  .map-full .leaflet-popup-content { max-height: 55dvh; overflow-y: auto; }
+}

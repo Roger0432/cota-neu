@@ -49,7 +49,11 @@ La web demana totes les fitxes en una sola consulta a `/api/resorts?zone=totes` 
 
 El mapa reutilitza les dades de la llista i permet triar el gruix màxim, l’obertura de pistes, els km oberts, el preu d’adult, la temperatura, la nevada prevista o la distància. Els marcadors agrupats mostren el valor de la primera estació segons l’ordre de la llista i el nombre d’estacions addicionals. El botó «+» de la llista i el botó de cada fitxa del mapa comparteixen la selecció del comparador, amb un límit de tres estacions.
 
-El filtre de preu fa servir la tarifa mínima d’adult disponible dins de la moneda triada. Les distàncies són en línia recta i es calculen al navegador quan es concedeix permís. Cota Neu no desa les coordenades de l’usuari. Les nevades de 24, 48 i 72 hores se sumen a partir de l’inici de l’hora actual amb els intervals horaris d’Open-Meteo. Si falta algun interval es mostra un guió.
+El selector del mapa alterna entre OpenStreetMap, OpenTopoMap i Esri World Imagery. La capa es recorda al navegador. El control de pantalla completa utilitza l’API del navegador quan està disponible i, si no, amplia el mapa a la finestra.
+
+«Trajecte» calcula temps i distància per carretera amb el servei públic OSRM. En triar la sortida al mapa o sol·licitar el càlcul des de la ubicació, s’envia l’origen arrodonit a tres decimals i els destins en una única consulta. Els resultats es conserven en memòria fins que es treu l’origen o es tanca la pàgina. Són aproximacions, sense trànsit en directe ni garantia d’accés hivernal. A Vall de Núria, Zermatt i Zugspitze es calcula només el tram fins a Queralbs, Täsch i Eibsee, respectivament.
+
+El filtre de preu fa servir la tarifa mínima d’adult disponible dins de la moneda triada. El mode «Distància» calcula la línia recta des de l’origen al navegador. Cota Neu no desa les coordenades de l’usuari. Les nevades de 24, 48 i 72 hores se sumen a partir de l’inici de l’hora actual amb els intervals horaris d’Open-Meteo. Si falta algun interval es mostra un guió.
 
 ## Forfets d’un dia
 
