@@ -214,3 +214,20 @@ test('Trail map links redirect to the original files and reject unknown sectors'
   assert.equal(await destination('masella', 'el-ferial'), 404)
   assert.equal(await destination('unknown'), 404)
 })
+
+test('Hourly snowfall keeps UTC interval ends, zeros and missing values separate', async t => {
+  const { fetchWeather } = await import('./src/sources.ts')
+  const start = 1800000000
+  const times = [start, start + 3600, start + 7200]
+  t.mock.method(globalThis, 'fetch', async url => {
+    assert.equal(url.searchParams.get('hourly'), 'snowfall')
+    return Response.json({
+      current: { time: start }, daily: { time: [start] },
+      hourly: { time: times, snowfall: [0, 1.4, null] },
+    })
+  })
+  const read = async () => (await fetchWeather([station('masella')])).masella
+  assert.deepEqual((await read()).hourlySnow, { firstEnd: start, cm: [0, 1.4, null] })
+  times[1] += 3600
+  assert.equal((await read()).hourlySnow, undefined)
+})

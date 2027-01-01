@@ -18,6 +18,7 @@ export interface Weather {
   wind: number | null
   code: number | null
   days: WeatherDay[]
+  hourlySnow?: { firstEnd: number; cm: (number | null)[] }
 }
 
 export interface Webcam {
@@ -61,6 +62,7 @@ export async function fetchWeather(group: Resort[]): Promise<ByResort<Weather>> 
     latitude: group.map(({ latitude }) => latitude).join(','),
     longitude: group.map(({ longitude }) => longitude).join(','),
     current: 'temperature_2m,wind_speed_10m,weather_code,snow_depth',
+    hourly: 'snowfall',
     daily: 'temperature_2m_min,temperature_2m_max,wind_speed_10m_max,snowfall_sum,weather_code',
     forecast_days: '5',
     timezone: 'Europe/Madrid',
@@ -92,7 +94,15 @@ export async function fetchWeather(group: Resort[]): Promise<ByResort<Weather>> 
     })
     if (!days.length) continue
     const depth = object(row.current_units).snow_depth === 'm' ? number(current.snow_depth, 0) : null
+    // Open-Meteo timestamps mark the end of each preceding hour of snowfall.
+    const hourly = object(row.hourly)
+    const times = array(hourly.time)
+    const firstEnd = number(times[0], 1)
+    const cm = array(hourly.snowfall).map(value => number(value, 0))
+    const regular = firstEnd !== null && times.length === cm.length &&
+      times.every((time, i) => time === firstEnd + i * 3600)
     forecasts[resort.slug] = {
+      hourlySnow: regular ? { firstEnd, cm } : undefined,
       snowDepthCm: depth === null ? null : Math.round(depth * 100),
       asOf: new Date(timestamp * 1000).toISOString(),
       elevation: number(row.elevation),
