@@ -350,14 +350,13 @@ export function mapSectors(slug: string) {
   return slug === 'larra-belagua' ? sectors : undefined
 }
 
-const contentTypes = { pdf: 'application/pdf', jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' }
 const maxFileSize = 48 * 1024 * 1024
 
 export function getTrailMap(slug: string): TrailMap | undefined {
   return Object.hasOwn(trailMaps, slug) ? trailMaps[slug] : undefined
 }
 
-export async function downloadTrailMap(request: Request<{ slug: string }>, response: Response) {
+export async function serveTrailMap(request: Request<{ slug: string }>, response: Response) {
   const { slug } = request.params
   let trailMap = getTrailMap(slug)
   const sector = mapSectors(slug)?.find(s => s.id === request.query.sector)
@@ -369,6 +368,12 @@ export async function downloadTrailMap(request: Request<{ slug: string }>, respo
     return
   }
 
+  // PDF.js needs a same-origin response. Images and links can go straight to the provider.
+  if (request.query.preview !== '1' || trailMap.extension !== 'pdf') {
+    response.redirect(trailMap.url)
+    return
+  }
+
   try {
     const upstream = await fetch(trailMap.url, {
       method: request.method === 'HEAD' ? 'HEAD' : 'GET',
@@ -377,17 +382,16 @@ export async function downloadTrailMap(request: Request<{ slug: string }>, respo
     })
     const contentType = upstream.headers.get('content-type')?.split(';')[0]
     const length = Number(upstream.headers.get('content-length'))
-    // A redirect lets the visitor open the original when the file cannot be streamed.
-    const validType = contentType === contentTypes[trailMap.extension] || contentType === 'application/octet-stream'
+    const validType = contentType === 'application/pdf' || contentType === 'application/octet-stream'
     const empty = upstream.headers.has('content-length') && length === 0
     if (!upstream.ok || !validType || empty || length > maxFileSize) {
       await upstream.body?.cancel()
-      response.redirect(trailMap.url)
+      response.sendStatus(502)
       return
     }
 
-    response.attachment(`planol-pistes-${sector?.id ?? slug}.${trailMap.extension}`)
-    response.type(contentTypes[trailMap.extension])
+    response.type('application/pdf')
+    response.set('Cache-Control', 'public, max-age=3600')
     response.set('X-Content-Type-Options', 'nosniff')
     if (!upstream.body) {
       response.end()
@@ -404,7 +408,7 @@ export async function downloadTrailMap(request: Request<{ slug: string }>, respo
       }
     }, response)
   } catch (error) {
-    if (!response.headersSent && !response.destroyed) response.redirect(trailMap.url)
+    if (!response.headersSent && !response.destroyed) response.sendStatus(502)
     else if (!response.destroyed) response.destroy(error instanceof Error ? error : undefined)
   }
 }

@@ -46,7 +46,6 @@ function opening(r: Resort) {
 
 const snow: Metric[] = [
     ['Estat', opening],
-    ['Forfet d’un dia · Adult', compareDayPass],
     ['Gruix de neu', depth],
     ['Qualitat', r => r.report?.quality],
     ['Pistes obertes', r => ratio(r.report?.trailsOpen, r.report?.trailsTotal)],
@@ -140,6 +139,7 @@ export default function Comparison() {
                 {group('Neu i pistes', snow)}
                 {group('Temps', weather)}
                 {group('Nevada prevista · Open-Meteo', forecast)}
+                {group('Forfet d’un dia', [['Adult', compareDayPass]])}
             </table>
             <p>El guió indica una dada no disponible. Els gruixos estimats provenen d’Open-Meteo.</p>
         </>}

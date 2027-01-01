@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { resorts } from '../backend/src/catalog.ts'
-import { dayPasses, formatFare } from './src/dayPasses.ts'
+import { dayPasses, formatComparisonFare, formatFare } from './src/dayPasses.ts'
 
 test('Every resort has an adult day pass, a local currency and a sales link', () => {
     assert.deepEqual(new Set(Object.keys(dayPasses)), new Set(resorts.map(r => r.slug)))
@@ -37,4 +37,13 @@ test('The default price is for an adult and preserves cents, ranges and starting
     assert.equal(formatFare(pass, pass.child), '33\u00a0€')
     assert.equal(formatFare({ adult: 50.1, pricing: 'from' }), 'Des de 50,10\u00a0€')
     assert.equal(formatFare({ adult: 89, currency: 'CHF' }), '89\u00a0CHF')
+})
+
+test('Comparison shows just one adult price and identifies the lowest variable rate', () => {
+    assert.equal(formatComparisonFare({ adult: [44.5, 49], child: 33 }), 'Des de 44,50\u00a0€')
+    assert.equal(formatComparisonFare({ adult: 53, child: 43 }), '53\u00a0€')
+    assert.equal(formatComparisonFare({ adult: 72, currency: 'CHF', pricing: 'from' }), 'Des de 72\u00a0CHF')
+    for (const pass of Object.values(dayPasses)) {
+        assert.doesNotMatch(formatComparisonFare(pass), /–/)
+    }
 })

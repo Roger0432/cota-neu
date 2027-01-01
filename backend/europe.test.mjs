@@ -7,7 +7,7 @@ import { resorts } from './src/catalog.ts'
 import { parseBulletin } from './src/bulletins.ts'
 import { tignesReport, esquiades, nationalReports, renderedReport, skiResort } from './src/portals.ts'
 import { currentReport } from './src/reports.ts'
-import { getTrailMap, mapSectors } from './src/trail-maps.ts'
+import { getTrailMap, mapSectors, serveTrailMap } from './src/trail-maps.ts'
 import { resortCameras } from './src/cameras.ts'
 import { preferDayReport, parseCircuits } from './src/europe.ts'
 import { zones, zoneIds } from '../frontend/src/zones.ts'
@@ -191,4 +191,26 @@ test('Meteored checks the local day of the bulletin and ignores other numbers', 
   assert.equal(report.trailsOpen, 49)
   assert.equal(report.skiableKmOpen, null)
   assert.throws(() => meteored(html, 'test', new Date('2026-12-27T14:00Z')))
+})
+
+test('Trail map links redirect to the original files and reject unknown sectors', async () => {
+  async function destination(slug, sector) {
+    let result
+    await serveTrailMap({ params: { slug }, query: { sector } }, {
+      redirect(url) { result = url },
+      status(code) { result = code; return this },
+      json() {},
+    })
+    return result
+  }
+  for (const slug of ['masella', 'baqueira-beret']) {
+    assert.equal(await destination(slug), getTrailMap(slug).url)
+  }
+  for (const sector of mapSectors('larra-belagua')) {
+    assert.equal(await destination('larra-belagua', sector.id),
+      new URL(sector.id + '.pdf', getTrailMap('larra-belagua').url).href)
+  }
+  assert.equal(await destination('larra-belagua', 'unknown'), 404)
+  assert.equal(await destination('masella', 'el-ferial'), 404)
+  assert.equal(await destination('unknown'), 404)
 })

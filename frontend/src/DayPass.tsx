@@ -1,5 +1,5 @@
 import { ExternalLink, Ticket } from 'lucide-react'
-import { dayPasses, formatFare, passSeason, type DayPass } from './dayPasses'
+import { dayPasses, formatComparisonFare, formatFare, passSeason, type DayPass } from './dayPasses'
 import type { Resort } from './resorts'
 
 const categories = [
@@ -24,9 +24,9 @@ function PurchaseLink({ pass, name, compact = false }: { pass: DayPass, name: st
         label = 'Venda a taquilla'
         short = 'Taquilla'
     } else if (pass.withTrain) {
-        const price = formatFare(pass, pass.withTrain)
-        label = 'Compra amb cremallera · ' + price
-        short = 'Amb tren · ' + price
+        label = 'Compra amb cremallera'
+        if (!compact) label += ' · ' + formatFare(pass, pass.withTrain)
+        short = 'Amb tren'
     }
     return <a className={compact ? 'compare-purchase' : 'external'} href={pass.url}
         aria-label={label + ' · ' + name} target="_blank" rel="noopener noreferrer">
@@ -74,7 +74,7 @@ export function compareDayPass(resort: Resort) {
     if (!pass) return null
     const context = priceContext(pass, resort.name)
     return <>
-        <span className="compare-price">{formatFare(pass)}</span>
+        <span className="compare-price">{formatComparisonFare(pass)}</span>
         {context && <small>{context}</small>}
         <PurchaseLink pass={pass} name={resort.name} compact />
     </>

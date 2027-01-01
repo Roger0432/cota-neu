@@ -3,12 +3,13 @@ import { OptionMenu } from './FilterMenu'
 import { StationSkeletons, DetailSkeleton } from './Skeleton'
 import ZonePicker from './ZonePicker'
 import Comparison from './Comparison'
+import TrailMapPanel from './TrailMapPanel'
 import { CardPass, DayPassPanel } from './DayPass'
 import StationSearch from './StationSearch'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import {
     ArrowLeft, CableCar, Camera, SlidersHorizontal, Columns3, Layers, Route, Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudRain, CloudSnow,
-    Download, ExternalLink, MapPin, MoreHorizontal, MountainSnow, Navigation, List, ArrowUpDown, Share2, Snowflake, Sun, Thermometer, Wind,
+    Map, ExternalLink, MapPin, MoreHorizontal, MountainSnow, Navigation, List, ArrowUpDown, Share2, Snowflake, Sun, Thermometer, Wind,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { groups, initialZone, selectZone, zones, type Zone } from './zones'
@@ -369,10 +370,10 @@ function ResortDetail({ resort }: { resort: Resort }) {
                 </div>
                 <div className="detail-actions">
                     {resort.mapSectors ? <details className="sector-maps">
-                        <summary className="external"><Download size={17}/> Plànols</summary>
-                        {resort.mapSectors.map(s => <a key={s.id} className="external" href={trailMapUrl(resort.slug) + '?sector=' + s.id}>{s.name}</a>)}
-                    </details> : resort.trailMapFormat && <a className="external" href={trailMapUrl(resort.slug)}>
-                        <Download size={17} aria-hidden="true" /> Plànol{resort.trailMapProvider && " · " + resort.trailMapProvider}
+                        <summary className="external"><Map size={17}/> Plànols</summary>
+                        {resort.mapSectors.map(s => <a key={s.id} className="external" href={trailMapUrl(resort.slug, s.id)} target="_blank" rel="noopener noreferrer">{s.name}</a>)}
+                    </details> : resort.trailMapFormat && <a className="external" href={trailMapUrl(resort.slug)} target="_blank" rel="noopener noreferrer">
+                        <Map size={17} aria-hidden="true" /> Plànol{resort.trailMapProvider && " · " + resort.trailMapProvider}
                     </a>}
                     <a className="external map-link" href={resort.website} onClick={() => track('click_official_website', { resort: resort.slug })} target="_blank" rel="noopener noreferrer"><ExternalLink size={17} aria-hidden="true" /> Web oficial</a>
                 </div>
@@ -385,11 +386,12 @@ function ResortDetail({ resort }: { resort: Resort }) {
                 <p role="status">{shareMessage}</p>
             </section>}
         </header>
-        <DayPassPanel resort={resort} />
         <div className="detail-grid">
             <SkiPanel resort={resort} />
             <WeatherPanel resort={resort} />
+            <DayPassPanel resort={resort} />
         </div>
+        {resort.trailMapFormat && <TrailMapPanel resort={resort} />}
         <CameraGallery resort={resort} />
     </div>
 }

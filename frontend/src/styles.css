@@ -133,7 +133,8 @@ button { cursor: pointer; }
 .external:hover { background: #1a5292; }
 .map-link { color: var(--blue); background: white; border-color: var(--line); }
 .map-link:hover { background: #e6eff9; }
-.detail-grid { display: grid; align-items: start; gap: .85rem; }
+.detail-grid { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 1rem; }
+.ski-panel { grid-column: 1 / -1; }
 .panel { padding: clamp(1rem, 3vw, 1.65rem); min-width: 0; font-variant-numeric: tabular-nums; }
 .panel h2 { margin-bottom: 1rem; font-size: 1.22rem; letter-spacing: -.025em; }
 .panel-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: 1rem; }
@@ -141,29 +142,15 @@ button { cursor: pointer; }
 .panel-heading .status { font-size: .79rem; }
 .source { font-size: .81rem; color: var(--muted); line-height: 1.5; margin-top: .9rem; }
 .detail > .panel { margin-top: 1rem; }
-.day-pass { display: grid; align-items: center; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto; gap: .85rem 1.5rem; margin-bottom: 1rem; padding-block: 1.15rem; }
+.day-pass { display: grid; gap: 1rem; }
 .pass-heading h2 { display: flex; align-items: center; gap: .5rem; margin: 0; }
 .pass-heading svg { color: var(--blue); }
 .pass-heading .source { margin-top: .35rem; }
-.pass-prices { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; justify-content: space-evenly; }
-.pass-prices dd { font: 800 1.08rem var(--heading); letter-spacing: -.025em; }
+.pass-prices .metric { display: flex; justify-content: space-between; align-items: center; gap: .5rem; padding-block: .8rem; border-bottom: 1px solid var(--line); }
+.pass-prices dd { margin: 0; font: 800 1.08rem var(--heading); letter-spacing: -.025em; text-align: right; }
 .pass-prices .metric:first-child dd { color: var(--blue); }
-.pass-note { grid-column: 1 / -1; margin: 0; }
-.day-pass .external { grid-column: 3; grid-row: 1; justify-content: center; text-align: center; min-height: 44px; }
-@media (max-width: 62rem) {
-  .day-pass { grid-template-columns: minmax(0, 1fr) auto; }
-  .pass-heading { grid-column: 1 / -1; }
-  .pass-prices { justify-content: flex-start; }
-  .day-pass .external { grid-column: 2; grid-row: 2; }
-}
-@media (max-width: 42rem) {
-  .day-pass { grid-template-columns: minmax(0, 1fr); }
-  .pass-prices { justify-content: space-between; gap: .7rem; }
-  .day-pass .external { grid-column: auto; grid-row: auto; }
-}
-@media (max-width: 30rem) {
-  .pass-prices:has(> :nth-child(4)) { display: grid; grid-template-columns: repeat(2, 1fr); }
-}
+.pass-note { margin: 0; }
+.day-pass .external { justify-content: center; text-align: center; min-height: 44px; }
 .snow-band { display: grid; grid-template-columns: 1.1fr 1fr; background: #eaf4fe; padding: 1rem; border-radius: .75rem; }
 .snow-band .metric + .metric { padding-left: 1rem; border-left: 1px solid #c6dcec; }
 .snow-band .metric:only-child { grid-column: 1 / -1; }
@@ -199,8 +186,11 @@ button { cursor: pointer; }
 .forecast td { font-weight: 600; }
 .forecast .low { color: var(--blue); }
 @media (min-width: 50rem) {
-  .detail-grid { grid-template-columns: minmax(0, .94fr) minmax(0, 1.06fr); gap: 1.25rem; }
-  .opening { padding: 1.05rem 0 .8rem; }
+  .detail-grid { grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); column-gap: 1.25rem; }
+  .openings { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 1.5rem; }
+  .opening { grid-template-columns: 1fr; align-content: start; padding-top: 1rem; }
+  .opening dd { font-size: 1.12rem; }
+  .opening small { float: right; line-height: 1.5rem; margin: 0; }
   .panel h2 { font-size: 1.4rem; }
   .forecast { font-size: 1rem; }
   .forecast th, .forecast td { padding-block: .75rem; }
@@ -422,7 +412,7 @@ button { cursor: pointer; }
 .mock-name .placeholder + .placeholder { margin-top: .6rem; width: 68%; }
 .mock-status { width: 5rem; height: 1.6rem; border-radius: 2rem; }
 .skeleton .card-pass .placeholder { width: 30%; }
-.skeleton .pass-prices .placeholder { width: 3.75rem; height: 2.8rem; }
+.skeleton .pass-prices .placeholder { height: 2.8rem; margin-block: .6rem; }
 .mock-metric .placeholder { width: 80%; }
 .mock-metric .placeholder + .placeholder { width: 60%; margin-top: .55rem; height: 1.2rem; }
 .mock-title { max-width: 19rem; }
@@ -473,3 +463,11 @@ button { cursor: pointer; }
     .site-nav .station-search--expanded .search-shell { animation: search-expand 250ms cubic-bezier(.22, 1, .36, 1); }
   }
 }
+
+.trail-map .panel-heading a { display: inline-flex; align-items: center; gap: .35rem; font-weight: 700; }
+.trail-map select { color: var(--ink); background: white; padding: .6rem; border: 1px solid var(--line); border-radius: .6rem; }
+.trail-preview { display: grid; grid-template-columns: minmax(0, 1fr); text-decoration: none; border-radius: .75rem; overflow: hidden; background: #eaf4fe; }
+.trail-preview > * { grid-area: 1 / 1; }
+.trail-preview span { place-self: center; padding: 3rem 0; font-size: .9rem; }
+.trail-preview[aria-busy=true] :is(canvas, img) { visibility: hidden; }
+.trail-preview img, .trail-preview canvas { display: block; width: 100%; height: auto; }

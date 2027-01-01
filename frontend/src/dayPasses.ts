@@ -54,6 +54,12 @@ export function formatFare(pass: DayPass, fare = pass.adult) {
     return prefix + price + '\u00a0' + (pass.currency === 'CHF' ? 'CHF' : '€')
 }
 
+export function formatComparisonFare(pass: DayPass) {
+    return Array.isArray(pass.adult)
+        ? formatFare({ ...pass, pricing: 'from' }, pass.adult[0])
+        : formatFare(pass)
+}
+
 export const dayPasses: Partial<Record<string, DayPass>> = {
     // Catalunya
     'baqueira-beret': {

@@ -23,17 +23,22 @@ export function DetailSkeleton() {
             <div className="detail-topline"><span className="placeholder mock-status"/></div>
             <div className="mock-title"><Bars count={2}/></div>
         </div>
-        <div className="panel day-pass" aria-hidden="true">
-            <span className="placeholder mock-status pass-heading"/>
-            <div className="pass-prices"><Bars count={3}/></div>
-            <span className="placeholder mock-status external"/>
-        </div>
         <div className="detail-grid" aria-hidden="true">
-            {[3, 5].map(rows => <div key={rows} className="panel mock-panel">
+            <div className="panel ski-panel mock-panel">
                 <span className="placeholder mock-heading"/>
                 <div className="mock-band"><Bars count={2}/></div>
-                <Bars count={rows}/>
-            </div>)}
+                <Bars count={1}/>
+            </div>
+            <div className="panel mock-panel">
+                <span className="placeholder mock-heading"/>
+                <div className="mock-band"><Bars count={2}/></div>
+                <Bars count={5}/>
+            </div>
+            <div className="panel day-pass">
+                <span className="placeholder mock-heading"/>
+                <div className="pass-prices"><Bars count={3}/></div>
+                <span className="placeholder mock-status external"/>
+            </div>
         </div>
         <div className="panel" aria-hidden="true">
             <span className="placeholder mock-heading"/>

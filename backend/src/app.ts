@@ -2,7 +2,7 @@ import { ingest } from './ingest.js'
 import express from 'express'
 import { resorts } from './catalog.js'
 import { savedResorts, present, type Snapshot } from './storage.js'
-import { downloadTrailMap } from './trail-maps.js'
+import { serveTrailMap } from './trail-maps.js'
 
 const app = express()
 app.disable('x-powered-by')
@@ -86,7 +86,7 @@ app.get(['/api/resorts', '/api/resorts/:slug'], async (request, response) => {
 
 })
 
-app.get('/api/resorts/:slug/trail-map', downloadTrailMap)
+app.get('/api/resorts/:slug/trail-map', serveTrailMap)
 
 app.use(ingest)
 

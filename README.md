@@ -47,9 +47,9 @@ La web demana totes les fitxes en una sola consulta a `/api/resorts?zone=totes` 
 
 ## Forfets d’un dia
 
-Les targetes i el comparador mostren el preu d’adult per a un dia sencer en la moneda de cada estació. La fitxa inclou les altres categories publicades, la font de les tarifes i l’enllaç de compra o de venda a taquilla. Els límits d’edat depenen de cada operador. Els forfets d’esquí nòrdic i els que cobreixen diverses estacions s’identifiquen a la fitxa i al comparador.
+Les targetes i el comparador mostren el preu d’adult per a un dia sencer en la moneda de cada estació. A la darrera fila del comparador, les tarifes variables mostren només el mínim d’adult amb «Des de». La fitxa inclou les altres categories publicades, la font de les tarifes i l’enllaç de compra o de venda a taquilla. Els límits d’edat depenen de cada operador. Els forfets d’esquí nòrdic i els que cobreixen diverses estacions s’identifiquen a la fitxa i al comparador.
 
-Els imports de la temporada 2026–27 són de referència. Quan el preu varia s’indica l’interval, el preu mínim o la tarifa de temporada alta. El preu final depèn del dia i del canal de venda. No s’hi afegeixen l’assegurança, el lloguer de material ni el cost del suport. A Vall de Núria el comparador mostra el forfet sol i l’enllaç de compra indica el preu amb cremallera.
+Els imports de la temporada 2026–27 són de referència. Quan el preu varia s’indica l’interval, el preu mínim o la tarifa de temporada alta. El preu final depèn del dia i del canal de venda. No s’hi afegeixen l’assegurança, el lloguer de material ni el cost del suport. A Vall de Núria el comparador mostra el forfet sol i la fitxa també indica el preu amb cremallera.
 
 Les tarifes es revisen manualment a [frontend/src/dayPasses.ts](frontend/src/dayPasses.ts) i no depenen de la sincronització meteorològica. Cada entrada fa servir l’identificador del catàleg d’estacions. Si la botiga també mostra els preus, el mateix enllaç serveix de font. Quan canviï la temporada, revisa els imports i els enllaços abans d’actualitzar `passSeason`. Executa `npm test` dins de `frontend` per comprovar la cobertura del catàleg, les monedes i el format dels imports.
 
@@ -57,7 +57,7 @@ Les tarifes es revisen manualment a [frontend/src/dayPasses.ts](frontend/src/day
 
 La cerca de la capçalera consulta `GET /api/stations` amb els noms, zones, comarques i identificadors de totes les estacions. No demana els parts. La llista i el mapa comparteixen el mateix selector.
 
-La ruta de descàrrega `/api/resorts/:slug/trail-map` serveix PDF, JPEG, PNG o WebP. A Larra-Belagua es pot afegir `?sector=la-contienda` o qualsevol identificador retornat a `mapSectors`. Els plànols poden correspondre a temporades anteriors o al conjunt del domini. A Ax 3 Domaines, Andermatt, Laax, Ischgl, Zell am See i Malbun la còpia prové d’OnTheSnow i queda identificada a la fitxa.
+La ruta `/api/resorts/:slug/trail-map` redirigeix al plànol original (PDF, JPEG, PNG o WebP). La fitxa mostra la imatge o la primera pàgina del PDF just abans de les webcams. En el cas dels PDF, el visor PDF.js demana el fitxer a la mateixa ruta amb `?preview=1` quan el plànol s’acosta a la zona visible. A Larra-Belagua es pot afegir `?sector=la-contienda` o qualsevol identificador retornat a `mapSectors`. Els plànols poden correspondre a temporades anteriors o al conjunt del domini. A Ax 3 Domaines, Andermatt, Laax, Ischgl, Zell am See i Malbun la còpia prové d’OnTheSnow i queda identificada a la fitxa.
 
 Les webcams de l’ampliació obren la galeria de l’estació, d’un portal territorial o d’OnTheSnow. A Abodi es mostren càmeres properes del port de Larrau. La disponibilitat depèn del proveïdor.
 

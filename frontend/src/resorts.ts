@@ -81,8 +81,11 @@ export async function fetchMapZone(zone: string, signal: AbortSignal): Promise<S
   return group
 }
 
-export function trailMapUrl(slug: string) {
-  return `${origin}/api/resorts/${encodeURIComponent(slug)}/trail-map`
+export function trailMapUrl(slug: string, sector?: string, preview = false) {
+  const params = new URLSearchParams()
+  if (sector) params.set('sector', sector)
+  if (preview) params.set('preview', '1')
+  return `${origin}/api/resorts/${encodeURIComponent(slug)}/trail-map` + (params.size ? '?' + params : '')
 }
 
 export async function fetchResorts(slug: string | undefined, zone: string, signal: AbortSignal): Promise<Resort[] | null> {
