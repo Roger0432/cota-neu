@@ -1,3 +1,4 @@
+import { rememberSection } from './lastSection'
 import { AnalyticsConsent, track } from './AnalyticsConsent'
 import { OptionMenu } from './FilterMenu'
 import { StationSkeletons, DetailSkeleton } from './Skeleton'
@@ -54,7 +55,7 @@ function WeatherIcon({ code }: { code: number | null | undefined }) {
 }
 
 function Brand() {
-    return <a className="brand" href="/" aria-label="Cota Neu, inici">
+    return <a className="brand" href="/#inici" aria-label="Cota Neu, inici">
         <span className="brand-icon"><MountainSnow size={23} strokeWidth={2.2} aria-hidden="true" /></span>
         <span>Cota Neu</span>
     </a>
@@ -431,6 +432,13 @@ export default function App() {
         }
     }, [path])
 
+    useEffect(() => {
+        if (comparing) return rememberSection('/comparador')
+        if (isMap) return rememberSection('/mapa?zona=' + zone.id)
+        if (path === '/') return rememberSection('/?zona=' + zone.id)
+        if (slug && state.status === 'ready') return rememberSection('/estacions/' + slug)
+    }, [path, comparing, isMap, slug, zone.id, state.status])
+
     function changeZone(next: Zone) {
         track('select_region', { region_id: next.id })
         selectZone(next)
@@ -441,7 +449,7 @@ export default function App() {
     const notFound = (!slug && path !== '/' && !isMap && !comparing) || state.status === 'not-found'
 
     return <>
-        <header className="site-header"><div className="container site-nav">
+        <header id="inici" className="site-header"><div className="container site-nav">
             <Brand />
             <StationSearch expandOnMobile />
             <nav aria-label="Principal">
@@ -452,7 +460,7 @@ export default function App() {
         </div></header>
         <main>
             {isMap && <div className="container map-selector"><h1>Mapa d’estacions</h1><ZonePicker zone={zone} onZone={changeZone} /></div>}
-            {notFound ? <div className="container message"><h1>Pàgina no trobada</h1><a href="/">Torna a l’inici</a></div>
+            {notFound ? <div className="container message"><h1>Pàgina no trobada</h1><a href="/#inici">Torna a l’inici</a></div>
                 : comparing ? <Comparison />
                 : path === '/' ? <Dashboard state={state} zone={zone} onZone={changeZone} onRetry={() => { setState({ status: 'loading' }); setAttempt(value => value + 1) }} />
                 : state.status === 'loading' ? slug ? <DetailSkeleton/> : <div className="container message" role="status">Carregant les estacions…</div>
