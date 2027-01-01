@@ -14,8 +14,8 @@ import {
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { groups, initialZone, selectZone, zones, type Zone } from './zones'
-import { estimatedDepth, fetchMapZone, fetchResorts, formatDay, formatTime, measure, ratio, snowDepth } from './resorts'
-import type { Resort, Station, Webcam } from './resorts'
+import { estimatedDepth, fetchMapStations, fetchResorts, formatDay, formatTime, measure, ratio, snowDepth } from './resorts'
+import type { Resort, MapStation, Webcam } from './resorts'
 import './styles.css'
 
 const MapPage = lazy(() => import('./MapPage'))
@@ -24,7 +24,7 @@ type SortOrder = 'name' | 'snow' | 'trails' | 'temperature'
 type Filter = 'all' | 'skiing' | 'closed'
 
 type LoadState =
-    | { status: 'map'; stations: Station[] }
+    | { status: 'map'; stations: MapStation[] }
     | { status: 'loading' | 'error' | 'not-found' } | { status: 'ready'; resorts: Resort[] }
 
 const sortOptions: Record<SortOrder, string> = {
@@ -399,6 +399,7 @@ export default function App() {
     const [state, setState] = useState<LoadState>({ status: 'loading' })
     const [zone, setZone] = useState(initialZone)
     const activeZone = slug && state.status === 'ready' ? state.resorts[0]?.zone ?? zone.id : zone.id
+    const dataZone = isMap ? 'totes' : zone.id
     const [attempt, setAttempt] = useState(0)
 
     useEffect(() => {
@@ -409,16 +410,16 @@ export default function App() {
         }
         async function load() {
             if (isMap) {
-                update({ status: 'map', stations: await fetchMapZone(zone.id, controller.signal) })
+                update({ status: 'map', stations: await fetchMapStations(controller.signal) })
                 return
             }
-            const resorts = await fetchResorts(slug, zone.id, controller.signal)
+            const resorts = await fetchResorts(slug, dataZone, controller.signal)
             if (resorts) update({ status: 'ready', resorts })
             else if (slug) update({ status: 'not-found' })
         }
         load().catch(() => update({ status: 'error' }))
         return () => controller.abort()
-    }, [path, slug, isMap, attempt, zone.id])
+    }, [path, slug, isMap, attempt, dataZone])
 
     useEffect(() => {
         if (slug && state.status === 'ready') document.title = `${state.resorts[0].name} · Cota Neu`
@@ -443,7 +444,7 @@ export default function App() {
         track('select_region', { region_id: next.id })
         selectZone(next)
         setZone(next)
-        setState({ status: 'loading' })
+        if (!isMap) setState({ status: 'loading' })
     }
 
     const notFound = (!slug && path !== '/' && !isMap && !comparing) || state.status === 'not-found'

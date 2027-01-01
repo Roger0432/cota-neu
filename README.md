@@ -45,6 +45,12 @@ La web demana totes les fitxes en una sola consulta a `/api/resorts?zone=totes` 
 
 [Investigació inicial de fonts i condicions](docs/data-sources.md)
 
+## Mapa interactiu
+
+El mapa reutilitza les dades de la llista i permet triar el gruix màxim, l’obertura de pistes, els km oberts, el preu d’adult, la temperatura, la nevada prevista o la distància. Els marcadors agrupats mostren el valor de la primera estació segons l’ordre de la llista i el nombre d’estacions addicionals. El botó «+» de la llista i el botó de cada fitxa del mapa comparteixen la selecció del comparador, amb un límit de tres estacions.
+
+El filtre de preu fa servir la tarifa mínima d’adult disponible dins de la moneda triada. Les distàncies són en línia recta i es calculen al navegador quan es concedeix permís. Cota Neu no desa les coordenades de l’usuari. Les nevades de 24, 48 i 72 hores se sumen a partir de l’inici de l’hora actual amb els intervals horaris d’Open-Meteo. Si falta algun interval es mostra un guió.
+
 ## Forfets d’un dia
 
 Les targetes i el comparador mostren el preu d’adult per a un dia sencer en la moneda de cada estació. A la darrera fila del comparador, les tarifes variables mostren només el mínim d’adult amb «Des de». La fitxa inclou les altres categories publicades, la font de les tarifes i l’enllaç de compra o de venda a taquilla. Els límits d’edat depenen de cada operador. Els forfets d’esquí nòrdic i els que cobreixen diverses estacions s’identifiquen a la fitxa i al comparador.

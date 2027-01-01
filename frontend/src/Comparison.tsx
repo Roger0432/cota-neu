@@ -4,29 +4,7 @@ import StationSearch from './StationSearch'
 import { compareDayPass } from './DayPass'
 import { estimatedDepth, fetchResorts, formatDay, formatTime, measure, ratio, snowDepth, type Resort } from './resorts'
 import { zones } from './zones'
-
-const key = 'cota-neu:comparador'
-const limit = 3
-
-function initialSelection() {
-    let list = new URLSearchParams(location.search).get('estacions')
-    try { list ??= localStorage.getItem(key) } catch { /* The URL works without storage. */ }
-    return [...new Set((list ?? '').split(',').filter(s => /^[a-z0-9-]{1,80}$/.test(s)))].slice(0, limit)
-}
-
-function useComparison() {
-    const [selected, setSelected] = useState(initialSelection)
-    const href = '/comparador?estacions=' + selected.join(',')
-    useEffect(() => {
-        try { localStorage.setItem(key, selected.join(',')) } catch { /* Optional */ }
-        history.replaceState(null, '', href)
-    }, [selected, href])
-    function toggle(slug: string) {
-        setSelected(items => items.includes(slug) ? items.filter(s => s !== slug)
-            : items.length < limit ? [...items, slug] : items)
-    }
-    return { selected, toggle, clear: () => setSelected([]) }
-}
+import { limit, useComparison } from './useComparison'
 
 type Result = Resort | 'error' | 'missing'
 type Metric = [string, (r: Resort) => ReactNode]
@@ -64,7 +42,7 @@ const weather: Metric[] = [
 ]
 
 export default function Comparison() {
-    const { selected, toggle, clear } = useComparison()
+    const { selected, toggle, clear } = useComparison(true)
     const [results, setResults] = useState<Record<string, Result>>({})
     const pending = useRef(new Map<string, AbortController>())
     useEffect(() => {

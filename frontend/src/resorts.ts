@@ -37,6 +37,7 @@ export interface Resort {
     wind: number | null
     code: number | null
     days: WeatherDay[]
+    hourlySnow?: { firstEnd: number; cm: (number | null)[] }
   } | null
   liveCounter?: boolean
   weatherStale: boolean
@@ -67,18 +68,20 @@ export interface Resort {
 }
 
 export const origin = (import.meta.env.VITE_API_ORIGIN ?? '').replace(/\/$/, '')
-export type Station = Pick<Resort, 'slug' | 'name' | 'region' | 'zone' | 'latitude' | 'longitude'>
+export type MapStation = Pick<Resort, 'slug' | 'name' | 'region' | 'zone' | 'latitude' | 'longitude'>
+  & Partial<Pick<Resort, 'report' | 'weather' | 'weatherStale' | 'liveCounter'>>
 
-export async function fetchMapZone(zone: string, signal: AbortSignal): Promise<Station[]> {
+export async function fetchMapStations(signal: AbortSignal): Promise<MapStation[]> {
+  // Keep the basic map available if the live snapshot is unavailable.
+  try {
+    const resorts = await fetchResorts(undefined, 'totes', signal)
+    if (resorts?.length) return resorts
+  } catch (error) {
+    if (signal.aborted) throw error
+  }
   const response = await fetch(origin + '/api/stations', { signal })
   if (!response.ok) throw new Error('Station catalogue unavailable')
-  const { stations }: { stations: Station[] } = await response.json()
-  const ids = zoneIds(zone)
-  const group = stations.filter(item => ids.includes(item.zone))
-  if (!group.length || group.some(item => !Number.isFinite(item.latitude) || !Number.isFinite(item.longitude))) {
-    throw new Error('Invalid map coordinates')
-  }
-  return group
+  return (await response.json()).stations
 }
 
 export function trailMapUrl(slug: string, sector?: string, preview = false) {
@@ -95,7 +98,7 @@ export async function fetchResorts(slug: string | undefined, zone: string, signa
     if (!response.ok) throw new Error('Station data unavailable')
     return [(await response.json()).resort]
   }
-  const key = 'cota-neu:v6:' + origin
+  const key = 'cota-neu:v7:' + origin
   let all: Resort[] | undefined
   try {
     const cached = JSON.parse(sessionStorage.getItem(key) ?? 'null')
