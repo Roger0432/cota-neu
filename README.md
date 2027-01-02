@@ -89,6 +89,17 @@ Crea dos projectes de Vercel des del mateix repositori.
 
 El workflow [.github/workflows/refresh.yml](.github/workflows/refresh.yml) té 12 execucions programades al dia, cada hora de les 07.17 a les 18.17 (Europe/Madrid). El minut 17 evita el pic de càrrega de l’hora en punt. GitHub pot endarrerir o ometre execucions. També es pot iniciar manualment a Actions → Refresh station data → Run workflow sobre main. El workflow només funciona al repositori públic original i usa un runner estàndard de Linux, sense artefactes ni memòria cau d’Actions.
 
+#### Disparador de suport amb Vercel Schedules
+
+Abans de desplegar aquesta variant, comprova que l’equip tingui activada la beta de [Vercel Schedules](https://vercel.com/docs/schedules). Sense accés a la beta, Vercel pot rebutjar la configuració `schedule/v1beta`. Les correccions de vigència són independents d’aquesta integració.
+
+1. Crea una credencial de GitHub limitada a `Roger0432/cota-neu` amb `Actions: Read and write`. Desa-la només a les variables de producció de Vercel del projecte **cota-neu** (arrel `frontend`) com a `COTA_NEU_ACTIONS_TOKEN`. No hi afegeixis el prefix `VITE_`. Renova-la abans que caduqui.
+2. Desplega la configuració de `frontend/vercel.json` i comprova que `api/station-refresh` figuri com a funció privada. Només s’executa des de Vercel Schedules. L’hora prevista és el minut 17 entre les 7 i les 18 a Catalunya, amb una finestra de 15 minuts al pla Hobby. Hi pot haver retards addicionals.
+3. La funció consulta les execucions de la franja. Si no en troba cap de completa reeixida o en curs, demana un `workflow_dispatch` de `refresh.yml` a `main`. El procés d’extracció i la validació OIDC es mantenen a GitHub i a l’API. Un inici posterior del programador original de GitHub pot comportar una segona recollida. La concurrència del workflow en serialitza les execucions.
+4. Verifica la primera execució a GitHub Actions i contrasta `checkedAt`, `weather.asOf`, `weather.days[0].date` i `webcamsCheckedAt` a `/api/resorts/la-molina` quan s’hagi renovat la memòria cau. Per retirar el suport, desfés aquesta integració, torna a desplegar la web i revoca la credencial.
+
+#### Publicació a l’API
+
 El runner compila el backend i recull dades de tres zones alhora. Envia el lot complet a POST /api/refresh amb una identitat temporal OIDC. L’API valida la signatura, el destinatari, el repositori, el workflow, la branca i el tipus d’esdeveniment. Si canvien el nom del repositori o el domini de l’API, revisa també backend/src/ingest.ts i backend/scripts/refresh.mjs.
 
 Connecta Neon Free al projecte de producció de l’API amb DATABASE_URL. La primera publicació inicialitza les taules. En local i a les previsualitzacions sense credencials es consulta l’API pública. Les fitxes, la meteorologia i les webcams es desen juntes a resort_snapshots. Els camps que falten conserven la darrera lectura. Es desa un part diari per estació durant dos anys a snow_history i el resultat de cada sincronització durant 90 dies a sync_logs. La CDN pot reutilitzar les dades durant cinc minuts. Les consultes dels visitants no inicien cap extracció.

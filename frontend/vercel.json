@@ -1,4 +1,17 @@
 {
+  "functions": {
+    "api/station-refresh.js": {
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    }
+  },
+  "schedules": {
+    "station-refresh": {
+      "schedule": "17 7-18 * * *",
+      "timezone": "Europe/Madrid",
+      "jitter": 15,
+      "function": "api/station-refresh"
+    }
+  },
   "rewrites": [
     {
       "source": "/api/:path*",

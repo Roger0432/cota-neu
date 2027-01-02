@@ -1,4 +1,5 @@
 name: Refresh station data
+run-name: ${{ inputs.cameras_only && 'Refresh cameras only' || 'Refresh station data' }}
 
 on:
   schedule:
