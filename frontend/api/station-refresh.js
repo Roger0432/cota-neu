@@ -8,8 +8,11 @@ export const POST = handleSchedule(async ({ name, scheduledAt }) => {
   if (process.env.VERCEL_ENV !== 'production' || name !== 'station-refresh') return
   const age = Date.now() - scheduledAt.getTime()
   if (age >= 3600000 || age < -60000) return
-  const token = process.env.COTA_NEU_ACTIONS_TOKEN
-  if (!token) throw new Error('Missing COTA_NEU_ACTIONS_TOKEN')
+  const token = process.env.COTA_NEU_ACTIONS_TOKEN?.trim()
+  if (!token) {
+    console.warn('Station refresh fallback disabled. Set COTA_NEU_ACTIONS_TOKEN in production and redeploy.')
+    return
+  }
 
   async function github(path, options) {
     const response = await fetch(workflow + path, {

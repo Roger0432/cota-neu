@@ -93,6 +93,8 @@ El workflow [.github/workflows/refresh.yml](.github/workflows/refresh.yml) té 1
 
 Abans de desplegar aquesta variant, comprova que l’equip tingui activada la beta de [Vercel Schedules](https://vercel.com/docs/schedules). Sense accés a la beta, Vercel pot rebutjar la configuració `schedule/v1beta`. Les correccions de vigència són independents d’aquesta integració.
 
+Si falta la credencial, la funció deixa un avís al registre i acaba sense fer cap petició a GitHub. El programador original de GitHub continua actiu. Després d’afegir o renovar la credencial, torna a desplegar la web perquè entri en vigor.
+
 1. Crea una credencial de GitHub limitada a `Roger0432/cota-neu` amb `Actions: Read and write`. Desa-la només a les variables de producció de Vercel del projecte **cota-neu** (arrel `frontend`) com a `COTA_NEU_ACTIONS_TOKEN`. No hi afegeixis el prefix `VITE_`. Renova-la abans que caduqui.
 2. Desplega la configuració de `frontend/vercel.json` i comprova que `api/station-refresh` figuri com a funció privada. Només s’executa des de Vercel Schedules. L’hora prevista és el minut 17 entre les 7 i les 18 a Catalunya, amb una finestra de 15 minuts al pla Hobby. Hi pot haver retards addicionals.
 3. La funció consulta les execucions de la franja. Si no en troba cap de completa reeixida o en curs, demana un `workflow_dispatch` de `refresh.yml` a `main`. El procés d’extracció i la validació OIDC es mantenen a GitHub i a l’API. Un inici posterior del programador original de GitHub pot comportar una segona recollida. La concurrència del workflow en serialitza les execucions.

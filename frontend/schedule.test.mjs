@@ -14,6 +14,19 @@ const request = () => new Request('https://example.test', {
   },
 })
 
+test('Without production credentials the fallback makes no GitHub requests', async t => {
+  const original = process.env
+  process.env = { ...original, VERCEL_ENV: 'production' }
+  delete process.env.COTA_NEU_ACTIONS_TOKEN
+  t.after(() => { process.env = original })
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse(scheduledAt) + 600000 })
+  const warning = t.mock.method(console, 'warn', () => {})
+  const requestGitHub = t.mock.method(globalThis, 'fetch', () => assert.fail('Unexpected GitHub request'))
+  assert.equal((await POST(request())).status, 200)
+  assert.equal(requestGitHub.mock.callCount(), 0)
+  assert.equal(warning.mock.callCount(), 1)
+})
+
 test('Private schedule dispatches only a missing full refresh on main', async t => {
   const target = config.schedules['station-refresh']
   assert.equal(target.timezone, 'Europe/Madrid')
