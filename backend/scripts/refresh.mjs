@@ -43,4 +43,11 @@ const response = await fetch('https://cota-neu-kww8.vercel.app/api/refresh' + (c
 if (!response.ok) throw new Error('Publication failed: ' + response.status)
 const result = await response.json()
 console.log(result)
+if (!camerasOnly) {
+  const missingWeather = items.filter(item => !item.weather).map(item => item.slug)
+  const missingCameras = items.filter(item => !item.webcams.length).map(item => item.slug)
+  if (missingWeather.length) console.warn('::warning::Missing forecasts: ' + missingWeather.join(', '))
+  if (missingCameras.length) console.warn('::warning::Empty galleries: ' + missingCameras.join(', '))
+  if (result.missing?.length) console.warn('::warning::Missing snow reports: ' + result.missing.join(', '))
+}
 if (camerasOnly ? result.galleries !== items.length : (!result.reports || !result.forecasts)) throw new Error('Incomplete collection')

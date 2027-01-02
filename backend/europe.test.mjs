@@ -148,6 +148,10 @@ test('Snapshots retain successful fields and age independently of later outages'
   const kept = mergeSnapshot({ ...item, weather: null, webcams: [], report: null }, first, later)
   assert.equal(kept.checkedAt, first.checkedAt)
   assert.deepEqual(kept.webcams, first.webcams)
+  assert.equal(kept.webcamsCheckedAt, new Date(now).toISOString())
+  const gallery = mergeSnapshot({ ...item, report: null }, first, later)
+  assert.equal(gallery.webcamsCheckedAt, new Date(later).toISOString())
+  assert.equal(gallery.checkedAt, first.checkedAt)
   assert.equal(present(kept, later).reportStale, true)
   assert.equal(present(kept, later).weatherStale, true)
   assert.equal(present(kept, later).report.trailsOpen, 77)
@@ -176,6 +180,14 @@ test('Zero triggers verification without replacing a confirmed closure or taking
   assert.equal(await choose(async () => closed, verify), closed)
   assert.equal(checks, 2)
   assert.equal(await choose(async () => zero, async () => { throw Error() }), zero)
+})
+
+test('A valid report from yesterday yields to a current report, including a new closure', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2027-01-02T10:00Z') })
+  const previous = { asOf: '2027-01-01T10:00Z', trailsOpen: 10, sourceName: 'Part oficial' }
+  const today = { ...previous, asOf: '2027-01-02T08:00Z', trailsOpen: 0, status: 'closed' }
+  assert.equal(await selectReport('test', [async () => previous, async () => today]), today)
+  assert.equal(await selectReport('test', [async () => previous, async () => undefined]), previous)
 })
 
 test('Infonieve keeps Nordic circuits separate from distances and lifts', () => {
@@ -221,6 +233,7 @@ test('Hourly snowfall keeps UTC interval ends, zeros and missing values separate
   const times = [start, start + 3600, start + 7200]
   t.mock.method(globalThis, 'fetch', async url => {
     assert.equal(url.searchParams.get('hourly'), 'snowfall')
+    assert.equal(url.searchParams.get('forecast_days'), '6')
     return Response.json({
       current: { time: start }, daily: { time: [start] },
       hourly: { time: times, snowfall: [0, 1.4, null] },
@@ -230,4 +243,42 @@ test('Hourly snowfall keeps UTC interval ends, zeros and missing values separate
   assert.deepEqual((await read()).hourlySnow, { firstEnd: start, cm: [0, 1.4, null] })
   times[1] += 3600
   assert.equal((await read()).hourlySnow, undefined)
+})
+
+test('Read time enforces the one-hour lifetime of undated sources, even after publication', () => {
+  const now = Date.parse('2027-01-02T10:00Z')
+  const report = { retrieved: true, asOf: new Date(now).toISOString() }
+  const item = { report, liveCounter: true, checkedAt: report.asOf }
+  assert.ok(present(item, now + 3600000).report)
+  const expired = present(item, now + 3600001)
+  assert.equal(expired.report, null)
+  assert.equal(expired.oldReportDate, report.asOf)
+  assert.equal(expired.liveCounter, false)
+})
+
+test('At Madrid midnight the forecast rolls forward without changing the saved snapshot', () => {
+  const asOf = '2027-01-01T21:30:00Z'
+  const days = Array.from({ length: 6 }, (_, i) => ({ date: '2027-01-0' + (i + 1) }))
+  const item = { report: { asOf }, checkedAt: asOf, weather: { asOf, days } }
+  const midnight = Date.parse('2027-01-01T23:00Z')
+  assert.deepEqual(present(item, midnight - 1).weather.days, days.slice(0, 5))
+  const after = present(item, midnight)
+  assert.deepEqual(after.weather.days, days.slice(1))
+  assert.equal(after.reportStale, true)
+  assert.equal(after.weather.asOf, asOf)
+  assert.equal(item.weather.days.length, 6)
+  assert.deepEqual(present(item, midnight + 6 * 86400000).weather.days, [])
+})
+
+test('Open-Meteo retries a transient timeout once and respects rate limits', async t => {
+  const { fetchWeather } = await import('./src/sources.ts')
+  let attempts = 0
+  t.mock.method(globalThis, 'fetch', async () => {
+    if (++attempts === 1) throw new DOMException('Timed out', 'TimeoutError')
+    if (attempts === 2) return Response.json({ current: { time: 1800000000 }, daily: { time: [1800000000] } })
+    return new Response(null, { status: 429, headers: { 'Retry-After': '60' } })
+  })
+  assert.ok((await fetchWeather([station('masella')])).masella)
+  await assert.rejects(() => fetchWeather([station('masella')]), /429/)
+  assert.equal(attempts, 3)
 })

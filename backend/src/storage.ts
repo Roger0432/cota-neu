@@ -1,10 +1,16 @@
 import { drizzle } from 'drizzle-orm/neon-http'
 import { sql } from 'drizzle-orm'
 import { resorts } from './catalog.js'
-import { freshness, currentReport } from './reports.js'
+import { currentReport } from './reports.js'
 import type { listResorts } from './resorts.js'
 
-export type Snapshot = Awaited<ReturnType<typeof listResorts>>[number] & { checkedAt?: string; cameraLinks?: { name: string; url: string }[] }
+export type Snapshot = Awaited<ReturnType<typeof listResorts>>[number] & {
+  checkedAt?: string
+  webcamsCheckedAt?: string
+  cameraLinks?: { name: string; url: string }[]
+}
+
+const madrid = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Madrid' })
 
 function db() {
   const url = process.env.DATABASE_URL ?? process.env.POSTGRES_URL
@@ -15,7 +21,7 @@ function db() {
 export function mergeSnapshot(item: Snapshot, previous: Snapshot | undefined, now: number): Snapshot {
   // Evening lift counters often drop to zero. Preserve the last daytime
   // report from the same day unless a dated closure is confirmed.
-  const day = (date: string) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Madrid' }).format(new Date(date))
+  const day = (date: string) => madrid.format(new Date(date))
   const keepDay = item.liveCounter && item.report?.trailsOpen === 0 && !item.report.status &&
     previous?.report?.trailsOpen && day(previous.report.asOf) === day(item.report.asOf)
   const updated = item.report && !keepDay
@@ -26,20 +32,25 @@ export function mergeSnapshot(item: Snapshot, previous: Snapshot | undefined, no
     liveCounter: updated ? item.liveCounter : previous?.liveCounter ?? false,
     weather: item.weather ?? previous?.weather ?? null,
     webcams: item.webcams.length ? item.webcams : previous?.webcams ?? [],
+    webcamsCheckedAt: item.webcams.length ? new Date(now).toISOString() : previous?.webcamsCheckedAt,
     cameraLinks: item.cameraLinks?.length ? item.cameraLinks : previous?.cameraLinks,
     circuits: item.circuits ?? previous?.circuits,
   }
 }
 
 export function present(item: Snapshot, now: number) {
-  const report = item.report
+  // Apply the same lifetime on read as on collection, including live counters.
+  const report = currentReport(item.report ?? undefined, now)
   const age = now - Date.parse(item.checkedAt ?? '')
-  const expired = report && (report.closedSeason ? !currentReport(report, now) : freshness(report.asOf, now) !== 'current')
+  const today = madrid.format(now)
+  const days = (item.weather?.days ?? []).filter(day => day.date >= today).slice(0, 5)
   return {
     ...item,
-    report: expired ? null : report,
-    oldReportDate: expired ? report.asOf : item.oldReportDate,
-    reportStale: !!report && !expired && age > 90 * 60000,
+    report,
+    liveCounter: !!report && item.liveCounter,
+    oldReportDate: !report && item.report ? item.report.asOf : item.oldReportDate,
+    reportStale: !!report && !report.closedSeason && (age > 90 * 60000 || madrid.format(Date.parse(report.asOf)) < today),
+    weather: item.weather ? { ...item.weather, days } : null,
     weatherStale: !!item.weather && now - Date.parse(item.weather.asOf) > 2 * 3600000,
   }
 }
@@ -93,7 +104,8 @@ export async function publishCameras(items: Pick<Snapshot, 'slug' | 'webcams' | 
   }
   const input = items.map(({ slug, webcams, cameraLinks }) => ({ slug, webcams, cameraLinks: cameraLinks ?? [] }))
   const result = await db().execute(sql`UPDATE resort_snapshots AS s
-    SET data = s.data || jsonb_build_object('webcams', entry->'webcams', 'cameraLinks', entry->'cameraLinks')
+    SET data = s.data || jsonb_build_object('webcams', entry->'webcams', 'cameraLinks', entry->'cameraLinks',
+      'webcamsCheckedAt', now())
     FROM jsonb_array_elements(${JSON.stringify(input)}::jsonb) entry
     WHERE s.slug = entry->>'slug' RETURNING s.slug`)
   return { galleries: result.rows.length }

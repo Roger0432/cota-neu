@@ -88,7 +88,9 @@ export async function checkedCameras(candidates, inspect = inspectImage, loadPag
         hashes.add(hash)
         delete row.error
         Object.assign(row, { status: 'ok', width, height, size })
-        verified.push({ ...selected, url: selected.url === selected.previewUrl ? url : selected.url, previewUrl: url })
+        // A live camera can change its image while retaining the exact same URL.
+        const version = selected.capturedAt || selected.savedAt ? undefined : hash.slice(0, 12)
+        verified.push({ ...selected, url: selected.url === selected.previewUrl ? url : selected.url, previewUrl: url, version })
         break
       } catch (error) { row.error = error.message }
     }

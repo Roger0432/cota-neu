@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { accumulation, band, emptyFilters, mapData, matches, orderBy } from './src/mapData.ts'
+import { cameraPreview, resortAt } from './src/freshness.ts'
 
 const hour = 1800000000
 const hourlySnow = { firstEnd: hour, cm: [40, ...Array(72).fill(0.1)] }
@@ -9,6 +10,34 @@ const station = {
   weather: { hourlySnow, snowDepthCm: 70, temperature: 0 },
   report: { status: 'partial', trailsOpen: 9, trailsTotal: 12, snowMax: 50, skiableKmOpen: 24 },
 }
+
+test('The local day changes in cached tabs even if the device uses another time zone', () => {
+  const days = [{ date: '2027-06-30' }, { date: '2027-07-01' }]
+  const midnight = Date.parse('2027-06-30T22:00:00Z')
+  const old = {
+    ...station, weather: { ...station.weather, asOf: '2027-06-30T16:30Z', days },
+    report: { ...station.report, observation: { temperature: 1 }, asOf: '2027-06-30T09:00Z' },
+  }
+  assert.deepEqual(resortAt(old, midnight - 1).weather.days, days)
+  const shown = resortAt(old, midnight)
+  assert.deepEqual(shown.weather.days, [days[1]])
+  assert.equal(shown.weather.temperature, null)
+  assert.equal(shown.report.observation, null)
+  assert.equal(shown.reportStale, true)
+  assert.equal(mapData(shown, hour, 24, 0).open, false)
+  assert.equal(resortAt({ ...old, report: { asOf: '2027-06-30' } }, midnight).report, null)
+  assert.equal(old.weather.temperature, 0)
+  assert.equal(old.report.observation.temperature, 1)
+})
+
+test('Undated webcam content changes refresh the preview without modifying archived or signed links', () => {
+  const cam = { previewUrl: 'https://example.org/cam.jpg', version: '123abc' }
+  assert.equal(cameraPreview(cam), cam.previewUrl + '?cn=123abc')
+  assert.equal(cameraPreview({ ...cam, version: 'xyz' }), cam.previewUrl + '?cn=xyz')
+  assert.equal(cameraPreview({ ...cam, savedAt: '2027-01-01T11:00Z' }), cam.previewUrl)
+  const signed = cam.previewUrl + '?sig=abc'
+  assert.equal(cameraPreview({ ...cam, previewUrl: signed }), signed)
+})
 
 test('Rolling snowfall excludes the past hour and uses the next 24, 48 and 72 intervals', () => {
   assert.deepEqual([24, 48, 72].map(h => accumulation(hourlySnow, hour, h)), [2.4, 4.8, 7.2])

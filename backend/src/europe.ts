@@ -90,8 +90,13 @@ export function preferDayReport(r: Resort, now: number) {
     (hour < '09:00' || hour >= '16:30')
 }
 
+function reportDay(report: SkiReport) {
+  return localTime.format(Date.parse(report.asOf)).slice(0, 10)
+}
+
 export function needsCheck(report: SkiReport) {
-  return !report.closedSeason && (report.trailsOpen === 0 || !report.trailsOpen && !report.skiableKmOpen)
+  return !report.closedSeason && (report.trailsOpen === 0 || !report.trailsOpen && !report.skiableKmOpen ||
+    reportDay(report) < localTime.format(Date.now()).slice(0, 10))
 }
 
 export async function fetchEuropeanReport(r: Resort, first: SkiReport[] = []) {
@@ -164,8 +169,12 @@ export async function selectReport(slug: string, sources: (() => Promise<SkiRepo
       if (!report) continue
       // Check other sources on zero. A wider domain or yesterday's report
       // cannot establish that this station has reopened.
-      if (fallback && ((report.scope && (fallback.status === 'closed' || fallback.trailsOpen === 0)) || localTime.format(Date.parse(report.asOf)).slice(0, 10) <
-          localTime.format(Date.parse(fallback.asOf)).slice(0, 10))) continue
+      if (fallback) {
+        if (report.scope && (fallback.status === 'closed' || fallback.trailsOpen === 0)) continue
+        if (reportDay(report) < reportDay(fallback)) continue
+        // A dated report from yesterday remains a fallback until today's arrives.
+        if (reportDay(report) > reportDay(fallback)) fallback = undefined
+      }
       if (!needsCheck(report)) {
         if (fallback?.status === 'closed' && (fallback.sourceName === 'Part oficial' ||
             Date.parse(fallback.asOf) >= Date.parse(report.asOf))) return fallback

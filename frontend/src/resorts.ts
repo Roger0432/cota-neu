@@ -14,6 +14,7 @@ export interface Webcam {
   previewUrl: string | null
   capturedAt?: string
   savedAt?: string
+  version?: string
   provider?: string
 }
 
@@ -40,6 +41,9 @@ export interface Resort {
     hourlySnow?: { firstEnd: number; cm: (number | null)[] }
   } | null
   liveCounter?: boolean
+  reportStale?: boolean
+  checkedAt?: string
+  webcamsCheckedAt?: string
   weatherStale: boolean
   report: {
     source: string
@@ -69,16 +73,9 @@ export interface Resort {
 
 export const origin = (import.meta.env.VITE_API_ORIGIN ?? '').replace(/\/$/, '')
 export type MapStation = Pick<Resort, 'slug' | 'name' | 'region' | 'zone' | 'latitude' | 'longitude'>
-  & Partial<Pick<Resort, 'report' | 'weather' | 'weatherStale' | 'liveCounter'>>
+  & Partial<Pick<Resort, 'report' | 'weather' | 'weatherStale' | 'reportStale' | 'liveCounter'>>
 
-export async function fetchMapStations(signal: AbortSignal): Promise<MapStation[]> {
-  // Keep the basic map available if the live snapshot is unavailable.
-  try {
-    const resorts = await fetchResorts(undefined, 'totes', signal)
-    if (resorts?.length) return resorts
-  } catch (error) {
-    if (signal.aborted) throw error
-  }
+export async function fetchCatalogue(signal: AbortSignal): Promise<MapStation[]> {
   const response = await fetch(origin + '/api/stations', { signal })
   if (!response.ok) throw new Error('Station catalogue unavailable')
   return (await response.json()).stations
@@ -92,7 +89,7 @@ export function trailMapUrl(slug: string, sector?: string, preview = false) {
 }
 
 export async function fetchResorts(slug: string | undefined, zone: string, signal: AbortSignal): Promise<Resort[] | null> {
-  if (slug && zone !== 'comparador') {
+  if (slug) {
     const response = await fetch(origin + '/api/resorts/' + encodeURIComponent(slug), { signal })
     if (response.status === 404) return null
     if (!response.ok) throw new Error('Station data unavailable')
@@ -112,10 +109,6 @@ export async function fetchResorts(slug: string | undefined, zone: string, signa
     try {
       sessionStorage.setItem(key, JSON.stringify({ expires: Date.now() + 180000, resorts: all }))
     } catch { /* Optional cache */ }
-  }
-  if (slug) {
-    const resort = all.find(item => item.slug === slug)
-    return resort ? [resort] : null
   }
   const ids = zoneIds(zone)
   return all.filter(item => ids.includes(item.zone))

@@ -11,6 +11,7 @@ test('Check every view, including entries after a broken image, aliases and dupl
     return { hash: url.endsWith('copy') ? cams[2].previewUrl : url }
   })
   assert.deepEqual(verified.map(c => c.name), ['b','c','d','e','f'])
+  assert.equal(verified[0].version, cams[1].previewUrl.slice(0, 12))
   assert.deepEqual(audit.map(c => c.status), ['failed','ok','ok','ok','ok','ok','duplicate','duplicate'])
 })
 
@@ -57,6 +58,7 @@ test('Temporary Infonieve images use a verified persistent snapshot and its own 
   assert.match(result.verified[0].previewUrl, /files\/historico/)
   assert.equal(result.verified[0].capturedAt, undefined)
   assert.equal(result.verified[0].savedAt, '2026-12-26T16:00:00.000Z')
+  assert.equal(result.verified[0].version, undefined)
   const fallback = await checkedCameras(cams, async url => {
     if (url.includes('/files/')) throw Error('Unavailable')
     return { hash: url }

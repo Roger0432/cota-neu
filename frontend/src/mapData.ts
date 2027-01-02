@@ -40,7 +40,7 @@ export function mapData(station: MapStation, hour: number, hours: Hours, distanc
   const pass = dayPasses[slug]
   const fare = Array.isArray(pass?.adult) ? pass.adult[0] : pass?.adult
   const closed = report?.status === 'closed' || !!report?.closedSeason
-  const open = !station.liveCounter && !closed && (report?.status === 'open' || report?.status === 'partial'
+  const open = !station.liveCounter && !station.reportStale && !closed && (report?.status === 'open' || report?.status === 'partial'
     || (report?.trailsOpen ?? 0) > 0 || (report?.skiableKmOpen ?? 0) > 0)
   const reported = report?.snowMax ?? report?.snowMin
   const estimated = reported == null && !station.weatherStale && weather?.snowDepthCm != null

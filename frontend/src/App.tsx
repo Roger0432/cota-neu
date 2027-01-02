@@ -7,14 +7,16 @@ import Comparison from './Comparison'
 import TrailMapPanel from './TrailMapPanel'
 import { CardPass, DayPassPanel } from './DayPass'
 import StationSearch from './StationSearch'
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import {
     ArrowLeft, CableCar, Camera, SlidersHorizontal, Columns3, Layers, Route, Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudRain, CloudSnow,
     ExternalLink, MapPin, MoreHorizontal, MountainSnow, Navigation, List, ArrowUpDown, Share2, Snowflake, Sun, Thermometer, Wind,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { groups, initialZone, selectZone, zones, type Zone } from './zones'
-import { estimatedDepth, fetchMapStations, fetchResorts, formatDay, formatTime, measure, ratio, snowDepth } from './resorts'
+import { estimatedDepth, fetchCatalogue, fetchResorts, formatDay, formatTime, measure, ratio, snowDepth } from './resorts'
+import { cameraPreview, resortAt } from './freshness'
+import { useRefreshTime } from './useRefreshTime'
 import type { Resort, MapStation, Webcam } from './resorts'
 import './styles.css'
 
@@ -96,7 +98,7 @@ function ResortCard({ resort }: { resort: Resort }) {
         </div>
         <div className="card-status">
             {resort.liveCounter ? <span className="status">Recompte fora d’horari</span> : <Status report={resort.report} />}
-            {resort.weather && <span className="card-weather"><WeatherIcon code={resort.weather.code} /></span>}
+            {resort.weather && !resort.weatherStale && <span className="card-weather"><WeatherIcon code={resort.weather.code} /></span>}
         </div>
         {resort.report?.scope && <p className="report-scope">{resort.report.scope}</p>}
         <dl className="metrics">
@@ -105,6 +107,7 @@ function ResortCard({ resort }: { resort: Resort }) {
             <Metric icon={Thermometer} label="Temperatura" value={measure(resort.report?.observation?.temperature ?? resort.weather?.temperature, '°C')} />
         </dl>
         <CardPass resort={resort} />
+        {resort.reportStale && resort.report && <p className="card-note">Últim part del {formatTime(resort.report.asOf)}</p>}
         {resort.report?.closedSeason && <p className="card-note">Esquí alpí tancat · Temporada {resort.report.closedSeason}</p>}
     </article>
 }
@@ -129,6 +132,7 @@ function Dashboard({ state, zone, onZone, onRetry }: {
     const [filter, setFilter] = useState<Filter>('all')
     const resorts = state.status === 'ready' ? state.resorts : []
     const visible = resorts.filter(resort => {
+        if (resort.reportStale && filter !== 'all') return false
         if (filter === 'closed') return resort.report?.status === 'closed' || (!resort.report?.status && (resort.report?.trailsOpen === 0 || resort.report?.skiableKmOpen === 0))
         if (filter === 'skiing') return resort.report?.status === 'open' || resort.report?.status === 'partial'
         return true
@@ -172,15 +176,15 @@ function Dashboard({ state, zone, onZone, onRetry }: {
 }
 
 function WebcamCard({ camera }: { camera: Webcam }) {
-    const [imageFailed, setImageFailed] = useState(false)
+    const [src, setSrc] = useState(() => cameraPreview(camera))
 
     const timestamp = camera.capturedAt ?? camera.savedAt
     return <li>
         <a className="camera-card" href={camera.url} target="_blank" rel="noopener noreferrer">
             <div className="camera-preview">
-                {camera.previewUrl && !imageFailed
-                    ? <img src={camera.previewUrl} alt={camera.name} referrerPolicy="no-referrer" loading="lazy"
-                        decoding="async" onError={() => setImageFailed(true)} />
+                {src
+                    ? <img src={src} alt={camera.name} referrerPolicy="no-referrer" loading="lazy"
+                        decoding="async" onError={() => setSrc(src === camera.previewUrl ? null : camera.previewUrl)} />
                     : <span className="camera-placeholder"><Camera size={24} />Obre la càmera a la font</span>}
             </div>
             <span className="camera-name">{camera.name}<ExternalLink size={15} aria-hidden="true" /></span>
@@ -198,8 +202,9 @@ function CameraGallery({ resort }: { resort: Resort }) {
     if (!cameras.length && !links.length) return null
     return <section className="panel" aria-labelledby="camera-title">
         <h2 id="camera-title">Webcams · {cameras.length}</h2>
+        {resort.webcamsCheckedAt && <p className="source">Galeria comprovada el {formatTime(resort.webcamsCheckedAt)}</p>}
         <ul className="cameras">{cameras.map(camera => (
-            <WebcamCard key={camera.previewUrl} camera={camera} />
+            <WebcamCard key={camera.previewUrl + ':' + camera.version} camera={camera} />
         ))}</ul>
         {links.length > 0 && <div className="camera-links">
             <strong>Galeries i enllaços</strong>
@@ -251,7 +256,7 @@ function SkiPanel({ resort }: { resort: Resort }) {
                 <Opening label="Km esquiables" icon={Route} open={report.skiableKmOpen} total={report.skiableKmTotal} unit="km" />
                 <Opening label="Remuntadors oberts" icon={CableCar} open={report.liftsOpen} total={report.liftsTotal} />
             </dl>
-            <p className="source"><a href={report.source || resort.website} target="_blank" rel="noopener noreferrer">{report.sourceName ?? 'Part oficial'}</a> · {report.retrieved && 'Consultat el '}<time dateTime={report.asOf}>{formatTime(report.asOf)}</time></p>
+            <p className="source"><a href={report.source || resort.website} target="_blank" rel="noopener noreferrer">{report.sourceName ?? 'Part oficial'}</a> · {resort.reportStale ? 'Últim part disponible del ' : report.retrieved && 'Consultat el '}<time dateTime={report.asOf}>{formatTime(report.asOf)}</time></p>
         </> : <div className="missing-report">
             {!!resort.circuits?.length && <>
                 <h3>Circuits d’esquí nòrdic</h3>
@@ -268,7 +273,7 @@ function SkiPanel({ resort }: { resort: Resort }) {
 function WeatherPanel({ resort }: { resort: Resort }) {
     const { weather, report } = resort
     const observed = report?.observation
-    const current = observed ?? weather
+    const current = observed ?? (resort.weatherStale ? null : weather)
     return <section className="panel weather-panel" aria-labelledby="weather-title">
         <h2 id="weather-title">{observed ? 'Temps a l’estació' : 'Temps estimat'}</h2>
         {current ? <>
@@ -279,8 +284,8 @@ function WeatherPanel({ resort }: { resort: Resort }) {
             </dl>
             {observed && report && <p className="source">Observació de {resort.name} · Part del {formatTime(report.asOf)}</p>}
         </> : <p>Temperatura i vent no disponibles.</p>}
-        {weather ? <>
-            <h3>Previsió de {weather.days.length} dies</h3>
+        {weather?.days.length ? <>
+            <h3>Previsió de {weather.days.length} {weather.days.length === 1 ? 'dia' : 'dies'}</h3>
             <table className="forecast">
                 <thead><tr><th>Dia</th><th>Mín. / màx.</th><th>Vent màx.<small>km/h</small></th><th>Neu<small>cm</small></th></tr></thead>
                 <tbody>{weather.days.map(day => <tr key={day.date}>
@@ -290,7 +295,7 @@ function WeatherPanel({ resort }: { resort: Resort }) {
                     <td>{measure(day.snowfall, '')}</td>
                 </tr>)}</tbody>
             </table>
-            <p className="source">Model Open-Meteo · {measure(weather.elevation, 'm')} · <time dateTime={weather.asOf}>{formatTime(weather.asOf)}</time></p>
+            <p className="source">Model Open-Meteo · {measure(weather.elevation, 'm')} · {resort.weatherStale && 'Última previsió disponible del '}<time dateTime={weather.asOf}>{formatTime(weather.asOf)}</time></p>
         </> : <p className="source">Previsió meteorològica no disponible.</p>}
     </section>
 }
@@ -396,30 +401,39 @@ export default function App() {
     const isMap = path === '/mapa' || path === '/mapa/'
     const comparing = path === '/comparador' || path === '/comparador/'
     const slug = /^\/estacions\/([a-z0-9-]+)\/?$/.exec(path)?.[1]
-    const [state, setState] = useState<LoadState>({ status: 'loading' })
+    const [snapshot, setState] = useState<LoadState>({ status: 'loading' })
+    const now = useRefreshTime()
+    const state = useMemo(() => snapshot.status === 'ready'
+        ? { ...snapshot, resorts: snapshot.resorts.map(item => resortAt(item, now)) } : snapshot, [snapshot, now])
     const [zone, setZone] = useState(initialZone)
     const activeZone = slug && state.status === 'ready' ? state.resorts[0]?.zone ?? zone.id : zone.id
-    const dataZone = isMap ? 'totes' : zone.id
+    const dataZone = isMap || comparing ? 'totes' : zone.id
     const [attempt, setAttempt] = useState(0)
 
     useEffect(() => {
-        if (!slug && path !== '/' && !isMap) return
+        if (!slug && path !== '/' && !isMap && !comparing) return
         const controller = new AbortController()
         const update = (next: LoadState) => {
-            if (!controller.signal.aborted) setState(next)
+            if (controller.signal.aborted) return
+            // A failed background refresh must not replace the last usable view.
+            setState(previous => (next.status === 'error' || next.status === 'map') &&
+                (previous.status === 'ready' || previous.status === 'map') ? previous : next)
         }
         async function load() {
-            if (isMap) {
-                update({ status: 'map', stations: await fetchMapStations(controller.signal) })
-                return
-            }
             const resorts = await fetchResorts(slug, dataZone, controller.signal)
-            if (resorts) update({ status: 'ready', resorts })
+            if (resorts?.length) update({ status: 'ready', resorts })
             else if (slug) update({ status: 'not-found' })
+            else throw new Error('Empty station list')
         }
-        load().catch(() => update({ status: 'error' }))
+        load().catch(async () => {
+            if (isMap && !controller.signal.aborted) {
+                const stations = await fetchCatalogue(controller.signal).catch(() => null)
+                if (stations) return update({ status: 'map', stations })
+            }
+            update({ status: 'error' })
+        })
         return () => controller.abort()
-    }, [path, slug, isMap, attempt, dataZone])
+    }, [path, slug, isMap, comparing, attempt, dataZone, now])
 
     useEffect(() => {
         if (slug && state.status === 'ready') document.title = `${state.resorts[0].name} · Cota Neu`
@@ -462,15 +476,17 @@ export default function App() {
         <main>
             {isMap && <div className="container map-selector"><h1>Mapa d’estacions</h1><ZonePicker zone={zone} onZone={changeZone} /></div>}
             {notFound ? <div className="container message"><h1>Pàgina no trobada</h1><a href="/#inici">Torna a l’inici</a></div>
-                : comparing ? <Comparison />
+                : comparing ? <Comparison resorts={state.status === 'ready' ? state.resorts : undefined}
+                    failed={state.status === 'error'} onRetry={() => { setState({ status: 'loading' }); setAttempt(value => value + 1) }} />
                 : path === '/' ? <Dashboard state={state} zone={zone} onZone={changeZone} onRetry={() => { setState({ status: 'loading' }); setAttempt(value => value + 1) }} />
                 : state.status === 'loading' ? slug ? <DetailSkeleton/> : <div className="container message" role="status">Carregant les estacions…</div>
                     : state.status === 'error' ? <div className="container message" role="alert">
                         <h2>No s’han pogut carregar les dades</h2>
                         <button type="button" onClick={() => { setState({ status: 'loading' }); setAttempt(value => value + 1) }}>Torna-ho a provar</button>
                     </div>
-                        : state.status === 'ready' ? <ResortDetail resort={state.resorts[0]} />
-                            : state.status === 'map' && (<Suspense fallback={<div className="container message" role="status">Carregant el mapa…</div>}><MapPage zone={zone} resorts={state.stations} /></Suspense>)}
+                        : isMap && (state.status === 'map' || state.status === 'ready')
+                            ? <Suspense fallback={<div className="container message" role="status">Carregant el mapa…</div>}><MapPage zone={zone} resorts={state.status === 'map' ? state.stations : state.resorts} /></Suspense>
+                            : state.status === 'ready' && <ResortDetail resort={state.resorts[0]} />}
         </main>
         <footer className="site-footer"><div className="container footer-inner">
             <Brand />

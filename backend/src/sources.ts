@@ -1,3 +1,4 @@
+import { setTimeout as delay } from 'node:timers/promises'
 import { summary, type SkiReport } from './reports.js'
 import { resorts, type Resort } from './catalog.js'
 
@@ -28,6 +29,7 @@ export interface Webcam {
   provider?: string
   capturedAt?: string
   savedAt?: string
+  version?: string
 }
 
 type Row = Record<string, unknown>
@@ -50,9 +52,24 @@ function label(value: unknown): string | null {
   return typeof value === 'string' && value.trim() ? value.trim() : null
 }
 
-async function getJson(url: string | URL): Promise<unknown> {
-  const response = await fetch(url, { signal: AbortSignal.timeout(8000) })
-  if (!response.ok) throw new Error(`HTTP ${response.status} from ${new URL(url).hostname}`)
+async function getJson(url: string | URL, retry = false): Promise<unknown> {
+  let response: Response
+  try {
+    response = await fetch(url, { signal: AbortSignal.timeout(retry ? 12000 : 8000) })
+  } catch (error) {
+    if (!retry || !(error instanceof TypeError || (error instanceof Error && error.name === 'TimeoutError'))) throw error
+    await delay(1000)
+    return getJson(url)
+  }
+  if (!response.ok) {
+    await response.body?.cancel()
+    // Never retry rate limits or override the provider's requested backoff.
+    if (retry && response.status >= 500 && !response.headers.has('retry-after')) {
+      await delay(1000)
+      return getJson(url)
+    }
+    throw new Error(`HTTP ${response.status} from ${new URL(url).hostname}`)
+  }
   return response.json()
 }
 
@@ -64,11 +81,12 @@ export async function fetchWeather(group: Resort[]): Promise<ByResort<Weather>> 
     current: 'temperature_2m,wind_speed_10m,weather_code,snow_depth',
     hourly: 'snowfall',
     daily: 'temperature_2m_min,temperature_2m_max,wind_speed_10m_max,snowfall_sum,weather_code',
-    forecast_days: '5',
+    // Keep a sixth day so five remain after local midnight, before the next run.
+    forecast_days: '6',
     timezone: 'Europe/Madrid',
     timeformat: 'unixtime',
   }).toString()
-  const payload = await getJson(url)
+  const payload = await getJson(url, true)
   const results = Array.isArray(payload) ? payload : [payload]
   if (results.length !== group.length) throw new Error('Unexpected Open-Meteo location count')
 

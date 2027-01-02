@@ -41,7 +41,11 @@ El catàleg és a `backend/src/catalog.ts` i el selector a `frontend/src/zones.t
 - Quan manca un part oficial compatible i vigent, es consulten Esquiades, OnTheSnow o Skiresort segons l’estació. El servidor comparteix els butlletins de país entre estacions i identifica cadascuna pel seu codi. Els recomptes conjunts d’Astún i Candanchú s’etiqueten com a dades del domini.
 - La vall de Salazar proporciona els circuits d’Abodi i les distàncies. Sense part diari verificable es mostra el gruix estimat del model i es deixa l’obertura sense confirmar. Les coordenades de les noves estacions són punts aproximats per al mapa i la previsió.
 
-La web demana totes les fitxes en una sola consulta a `/api/resorts?zone=totes` i les filtra localment. El navegador reutilitza el llistat durant tres minuts en la mateixa pestanya. Per provar els lectors sense connexió, executa `npm test` dins de `backend`.
+La llista, el mapa i el comparador comparteixen la consulta a `/api/resorts?zone=totes&view=list`. El navegador reutilitza el llistat durant tres minuts. Les pestanyes visibles tornen a consultar l’API cada cinc minuts i les inactives es posen al dia quan es recuperen. Si falla la consulta, es conserva la vista anterior i se’n recalcula la vigència. Per provar els lectors sense connexió, executa `npm test` dins de `backend`.
+
+El servidor demana sis dies a Open-Meteo i en mostra fins a cinc a partir d’avui a Catalunya. Així continua havent-hi cinc dies entre mitjanit i la primera actualització del matí. Si les condicions actuals del model superen les dues hores, es conserven els dies de previsió que encara són útils i es retiren la temperatura i el vent del model de la vista actual. Les consultes a Open-Meteo tenen un segon intent per errors de xarxa, temps d’espera o errors temporals del servidor. Els límits de peticions i les respostes amb `Retry-After` es respecten.
+
+Els parts sense data pròpia caduquen al cap d’una hora també en llegir la còpia desada. Si el primer part amb hora encara correspon al dia anterior, es proven les altres fonts. Un part diari verificat fa més de 90 minuts o que correspon a ahir es mostra amb la data i queda fora dels filtres d’obertura actual. L’hora del part, la de la comprovació de la galeria i la de captura o desament de cada imatge són independents.
 
 [Investigació inicial de fonts i condicions](docs/data-sources.md)
 
@@ -96,3 +100,5 @@ Connecta Neon Free al projecte de producció de l’API amb DATABASE_URL. La pri
 Cada sincronització comprova les imatges de les galeries de cada estació. La tasca descodifica les captures, descarta els duplicats exactes dins de l’estació i separa les galeries dels enllaços a càmeres individuals. Les panoràmiques de Roundshot fan servir la miniatura del visor. Per als enllaços temporals d’Infonieve es prioritza la captura horària persistent de la mateixa càmera. Les webcams mostren la data i l’hora de captura o, si falten, les de desament. Les imatges continuen allotjades a les fonts originals.
 
 Per renovar només les càmeres, selecciona **Actions → Refresh station data → Run workflow → Refresh only the webcam galleries**. Aquesta opció conserva les dades i dates dels parts i les previsions. El registre mostra els recomptes i les incidències per estació. La llista resumida usa `GET /api/resorts?zone=totes&view=list` i les fitxes carreguen les càmeres amb `GET /api/resorts/:slug`.
+
+Per a les imatges sense data que canvien de contingut amb el mateix URL, el navegador utilitza una versió basada en els bytes de la captura. Si la font rebutja la versió, torna a provar l’URL original. L’hora de comprovació de la galeria no garanteix que el proveïdor hagi renovat totes les captures.

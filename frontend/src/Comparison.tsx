@@ -1,12 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { X } from 'lucide-react'
 import StationSearch from './StationSearch'
 import { compareDayPass } from './DayPass'
-import { estimatedDepth, fetchResorts, formatDay, formatTime, measure, ratio, snowDepth, type Resort } from './resorts'
+import { estimatedDepth, formatDay, formatTime, measure, ratio, snowDepth, type Resort } from './resorts'
 import { zones } from './zones'
 import { limit, useComparison } from './useComparison'
 
-type Result = Resort | 'error' | 'missing'
 type Metric = [string, (r: Resort) => ReactNode]
 
 function depth(r: Resort) {
@@ -15,6 +14,7 @@ function depth(r: Resort) {
 }
 
 function opening(r: Resort) {
+    if (r.reportStale) return 'Pendent d’actualització'
     if (r.liveCounter) return 'Fora d’horari'
     if (r.report?.status === 'closed') return 'Tancada'
     if (r.report?.status === 'partial') return 'Parcial'
@@ -41,46 +41,16 @@ const weather: Metric[] = [
     ['Data de la previsió', r => r.weather && formatTime(r.weather.asOf)],
 ]
 
-export default function Comparison() {
+export default function Comparison({ resorts, failed, onRetry }: {
+    resorts?: Resort[]; failed: boolean; onRetry: () => void
+}) {
     const { selected, toggle, clear } = useComparison(true)
-    const [results, setResults] = useState<Record<string, Result>>({})
-    const pending = useRef(new Map<string, AbortController>())
-    useEffect(() => {
-        const requests = pending.current
-        return () => {
-            for (const controller of requests.values()) controller.abort()
-            requests.clear()
-        }
-    }, [])
-
-    useEffect(() => {
-        for (const [slug, controller] of pending.current) {
-            if (selected.includes(slug)) continue
-            controller.abort()
-            pending.current.delete(slug)
-        }
-        if (Object.keys(results).some(slug => !selected.includes(slug))) {
-            setResults(old => Object.fromEntries(Object.entries(old).filter(([slug]) => selected.includes(slug))))
-        }
-        for (const slug of selected) {
-            if (results[slug] || pending.current.has(slug)) continue
-            const controller = new AbortController()
-            pending.current.set(slug, controller)
-            function save(value: Result) {
-                if (controller.signal.aborted) return
-                pending.current.delete(slug)
-                setResults(old => ({ ...old, [slug]: value }))
-            }
-            fetchResorts(slug, 'comparador', controller.signal).then(list => save(list?.[0] ?? 'missing')).catch(() => save('error'))
-        }
-    }, [selected, results])
-
-    const columns = selected.map(slug => results[slug])
-    const dates = [...new Set(columns.flatMap(r => typeof r === 'object' ? r.weather?.days.map(d => d.date) ?? [] : []))].sort().slice(0, 5)
+    const columns = selected.map(slug => resorts?.find(item => item.slug === slug))
+    const dates = [...new Set(columns.flatMap(r => r?.weather?.days.map(d => d.date) ?? []))].sort().slice(0, 5)
     const forecast: Metric[] = dates.map(date => [formatDay(date), r => measure(r.weather?.days.find(day => day.date === date)?.snowfall, 'cm')])
     function group(title: string, rows: Metric[]) {
         const metrics = rows.map(([name, read]) => ({
-            name, values: columns.map(r => typeof r === 'object' ? read(r) : null),
+            name, values: columns.map(r => r ? read(r) : null),
         })).filter(row => row.values.some(v => v != null && v !== '—'))
         if (!metrics.length) return null
         return <tbody>
@@ -100,18 +70,15 @@ export default function Comparison() {
             : selected.length === 1 ? 'Afegeix una altra estació per comparar-les.'
             : selected.length === limit ? '3 de 3 estacions · Treu-ne una per canviar-la.' : '2 de 3 estacions'}</p>
         {selected.length < limit && <StationSearch onPick={toggle} exclude={selected}/>}
-        {columns.includes('error') && <button className="external" onClick={() =>
-            setResults(old => Object.fromEntries(Object.entries(old).filter(([, value]) => value !== 'error')))
-        }>Torna-ho a provar</button>}
+        {failed && !!selected.length && <button className="external" onClick={onRetry}>Torna-ho a provar</button>}
         {!!selected.length && <>
             <table className="comparison" aria-label="Comparació d’estacions" style={{ '--columns': selected.length } as React.CSSProperties}>
                 <thead><tr><th className="sr-only" scope="col">Indicador</th>{selected.map((slug, i) => {
-                    const value = columns[i]
-                    const r = typeof value === 'object' ? value : null
+                    const r = columns[i]
                     return <th scope="col" key={slug}>
                         <button type="button" aria-label={'Treu ' + (r?.name ?? slug)} onClick={() => toggle(slug)}><X size={16}/></button>
                         {r ? <><a href={'/estacions/' + slug}>{r.name}</a><small>{zones.find(z => z.id === r.zone)?.label}</small></>
-                            : <>{slug}<small>{value === 'missing' ? 'No trobada' : value === 'error' ? 'Error de càrrega' : 'Carregant…'}</small></>}
+                            : <>{slug}<small>{resorts ? 'No trobada' : failed ? 'Error de càrrega' : 'Carregant…'}</small></>}
                     </th>
                 })}</tr></thead>
                 {group('Neu i pistes', snow)}

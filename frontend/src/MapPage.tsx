@@ -89,6 +89,7 @@ export default function MapPage({ resorts, zone }: { zone: Zone; resorts: MapSta
       </dl>
       {row.drive?.access && <span>Fins a {row.drive.access}</span>}
       {station.liveCounter && <span>Recompte fora d’horari</span>}
+      {station.reportStale && <span>Part pendent d’actualització</span>}
       {compare(row)}
       <a href={'/estacions/' + station.slug}>Veure fitxa <ChevronRight size={14} /></a>
     </div>
